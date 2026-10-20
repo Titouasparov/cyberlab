@@ -43,7 +43,7 @@ module "vyos_router" {
   qemu_agent = false
 
   network_interfaces = [
-    { bridge = "vmbrlan" }
+    { bridge = "vmbrlab" }#, {bridge = "vndmz"}, {bridge = "vnintra"}
   ]
 
   # no credentials (does not work with vyos it has to be changed in packer or ansible)

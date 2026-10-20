@@ -1,12 +1,18 @@
+zone_config = {
+  type = "vlan"
+  id   = "labzone"
+  ipam = "pve"
+}
+
 bridges= {
-  "vmbrlan": {
+  "vmbrlab": {
     address = "10.10.0.254/24"
     vlan_aware = true
     snat = true
   }
 }
 
-lab_bridge_name = "vmbrlan"
+lab_bridge_name = "vmbrlab"
 
 vnets = {
 

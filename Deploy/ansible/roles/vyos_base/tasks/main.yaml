@@ -10,6 +10,7 @@
   loop: "{{ vyos_interfaces_l3 | dict2items | selectattr('value.address', 'defined')  | list }}"
   loop_control:
     loop_var: interface
+    label: "Added address {{interface.value.address}} to {{interface.key}}"
 
 # if vif interface, add the vif subnet, address and tag
 - name: Add vif
@@ -20,10 +21,11 @@
           - ipv4: 
               - address: "{{ interface.1.address }}"
             vlan_id: "{{ interface.1.vlan_id}}"
-  when:
+  when: (vyos_interfaces_l3 | dict2items | selectattr('value.vifs', 'defined') | length) > 0
   loop: "{{vyos_interfaces_l3 | dict2items | subelements('value.vifs', skip_missing=true) }}"
   loop_control:
     loop_var: interface
+    label: "Added {{ interface.0.key}}.{{interface.1.vlan_id}} vif with address {{ interface.1.address }}"
 
 
 - name: Enable NAT for subnets
@@ -36,6 +38,7 @@
   loop: "{{ [dmz_subnet, intra_subnet] }}"
   loop_control:
     extended: true
+    label: "NAT set for source {{ item }} to eth0"
     
 - name: "Network groups"
   vyos.vyos.vyos_firewall_global:
@@ -117,3 +120,4 @@
     - dhcp_server.dhcp is defined
   loop_control:
     loop_var: dhcp_server
+    label: "DHCP server set up for subnet {{ dhcp_server.subnet }}"

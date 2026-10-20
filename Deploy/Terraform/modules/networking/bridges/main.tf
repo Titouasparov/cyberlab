@@ -35,17 +35,17 @@ resource "null_resource" "enable_nat" {
     inline = [
       "echo 'net.ipv4.ip_forward=1' > /etc/sysctl.d/99-ipforward.conf",
       "sysctl --system",
-      "iptables -t nat -A POSTROUTING -s ${var.address} -o vmbr0 -j MASQUERADE || true",
-      "iptables -A FORWARD -i ${var.name} -o vmbr0 -j ACCEPT || true",
-      "iptables -A FORWARD -i ${var.name} -o vmbr0 -m state --state RELATED,ESTABLISHED -j ACCEPT || true",
       <<-EOT
-      grep -q 'iptables.*${var.name}' /etc/network/interfaces || sed -i '/iface ${var.name} /{
-        n
-        /post-up/!s|^|\tpost-up iptables -t nat -A POSTROUTING -s ${var.address} -o vmbr0 -j MASQUERADE\n\tpost-up iptables -A FORWARD -i ${var.name} -o vmbr0 -j ACCEPT\n\tpost-up iptables -A FORWARD -i ${var.name} -o vmbr0 -m state --state RELATED,ESTABLISHED -j ACCEPT\n|
-      }' /etc/network/interfaces
+      if ! grep -q "post-up.*-s ${var.address}.*-j MASQUERADE" /etc/network/interfaces; then
+        sed -i '/iface ${var.name} /{
+          n
+          /post-up/!s|^|\tpost-up iptables -t nat -A POSTROUTING -s ${var.address} -o vmbr0 -j MASQUERADE\n\tpost-up iptables -A FORWARD -i ${var.name} -o vmbr0 -j ACCEPT\n\tpost-up iptables -A FORWARD -i ${var.name} -o vmbr0 -m state --state RELATED,ESTABLISHED -j ACCEPT\n|
+        }' /etc/network/interfaces
+      fi
       EOT
       ,
       "sleep 2",
+      "iptables -t nat -F POSTROUTING",
       "ifreload -a"
     ]
   }

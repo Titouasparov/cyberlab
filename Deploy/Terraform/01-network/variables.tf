@@ -14,6 +14,17 @@ variable "bridges" {
     vlan_aware    = bool
     snat          = bool
   }))
+  default = {
+  }
+}
+
+variable "zone_config" {
+  type = object({
+    type   = optional(string, "vlan")
+    id     = optional(string, "vlabzone")
+    ipam   = optional(string, "pve")
+    bridge = optional(string, "vmbrlan")
+  })
 }
 
 variable lab_bridge_name {type = string}

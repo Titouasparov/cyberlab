@@ -26,24 +26,33 @@ module "bridges" {
   snat = each.value.snat
 }
 
-
+ resource "proxmox_sdn_zone_simple" "lab_zone" {
+  count = var.zone_config.type == "simple" ? 1 : 0
+   id = "labzone"
+   ipam = "pve"
+ }
 
 resource "proxmox_sdn_zone_vlan" "lab_zone" {
+  count = var.zone_config.type == "vlan" ? 1 : 0
   depends_on = [ module.bridges ]
   id = "vlabzone"
   ipam = "pve"
   bridge = var.lab_bridge_name
 }
 
+# to know what zone was chosen and get its id
+locals {
+  active_zone_id = var.zone_config.type == "vlan" ? proxmox_sdn_zone_vlan.lab_zone[0].id : proxmox_sdn_zone_simple.lab_zone[0].id
+}
 
 # for each vnet (vlan subnet)
 module "sdn_networks" {
-  depends_on = [ proxmox_sdn_zone_vlan.lab_zone ]
+  depends_on = [ local.active_zone_id]
   source   = "../modules/networking/vnets"
   for_each = var.vnets
 
   node_name = var.proxmox.node_name
-  zone_id   = proxmox_sdn_zone_vlan.lab_zone.id
+  zone_id   = local.active_zone_id
 
   name       = each.value.name
   vlan_aware = each.value.vlan_aware

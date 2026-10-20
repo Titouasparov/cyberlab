@@ -15,7 +15,7 @@ terraform apply -var-file="../global.tfvars"
 ```
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/01-network/ apply -var-file=/tmp/vars.json && rm /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/01-network/ apply -var-file="vars/vlan_setup.tfvars" -var-file=/tmp/vars.json && rm /tmp/vars.json
 ```
 
 Takes as argument
@@ -36,7 +36,6 @@ Takes as argument
 ## 2 - Router
 
 Build the template
-
 ```bash
 packer build -var-file="../common/common.pkrvars.hcl" -var-file="tpl-vyos-server.pkvars.hcl" .
 ```
@@ -45,7 +44,8 @@ with sops (allows for encrypting secrets and using shared sensitive variables)
 sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -var-file=/tmp/vars.json -var-file="packer/Env_Linux/tpl-vyos-server.pkvars.hcl" packer/Env_Linux/  && rm /tmp/vars.json
 ```
 
-Clone it + cloud init
+
+Clone the template and initial configuration with cloud init
 
 ```bash
 cd "Deploy/Terraform/02-router"
@@ -61,9 +61,9 @@ This will :
 - create the vyos vm from the packer template
 - set the interfaces (vnmgmt, vndmz and vnintra)
 - provide the cloud init file that:
-  - enable ssh (+ add a key)
+  - enable ssh
   - add static route for gateway
-  - add static ip address 10.10.0.1
+  - add static ip address 10.10.0.1 to eth0
 
 ```bash
 cd Deploy/ansible/
@@ -104,8 +104,9 @@ ANSIBLE_CONFIG=./ansible.cfg uvx --from ansible-core --with ansible-pylibssh ans
 ```
 with sops:
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && ANSIBLE_CONFIG=ansible/ansible.cfg  ansible-playbook a
-nsible/playbooks/vyos.yaml -e "@/tmp/vars.json" -e "@../Wireguard/server/vars.json" && rm /tmp/vars.json
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook ansible/playbooks/vyos.yaml \
+  -e "$(sops --output-type json -d secrets.enc.yaml)" \
+  -e "@../Wireguard/server/vars.json"
 ```
 
 
