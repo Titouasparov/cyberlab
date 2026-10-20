@@ -4,7 +4,7 @@ os_iso_file    = "local:iso/vyos-1.5-rolling-202610131659-custom-amd64.iso"
 target_storage = "super_data"
 
 network_adapters = {
-  "eth1" = { bridge = "vnmgmt", model = "virtio"}
+  "eth1" = { bridge = "vmbrlan", model = "virtio"}
 }
 
 # if none = no ssh

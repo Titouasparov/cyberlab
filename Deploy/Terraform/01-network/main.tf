@@ -9,61 +9,56 @@ terraform {
 
 provider "proxmox" {
   endpoint  = var.proxmox.url
-  api_token = var.proxmox.token
+  api_token = "${var.proxmox.token_id}=${var.proxmox.token}"
   insecure  = true 
 }
 
-# module "networking" {
-#   source = "../modules/networking"
-#   host = var.host
 
-#   zone_name = "lab"
+module "bridges" {
+  source = "../modules/networking/bridges"
+  for_each = var.bridges
 
-#   for_each = var.bridges
-
-#   node_name  = var.node_name
-  
-#   name       = each.value.name
-#   address    = each.value.address
-#   vlan_aware = each.value.vlan_aware
-#   ports      = each.value.ports
-#   host_vlans = each.value.host_vlans
-# }
-
-# # Install dnsmask
-# resource "null_resource" "install_dnsmasq_on_proxmox" {
-#   provisioner "remote-exec" {
-#     inline = [
-#       "apt-get update",
-#       "apt-get install -y dnsmasq"
-#     ]
-#     connection {
-#       type     = "ssh"
-#       user     = "root"
-#       host     = var.proxmox.host
-#       password = var.proxmox.password
-#     }
-#   }
-# }
-
-resource "proxmox_sdn_zone_simple" "lab_zone" {
-  id = "labzone"
-  ipam = "pve"
+  node_name = var.proxmox.node_name
+  host = var.proxmox.host
+  name = each.key
+  address = each.value.address
+  vlan_aware = each.value.vlan_aware
+  snat = each.value.snat
 }
 
-# 2. Module VNet : appelé pour chaque réseau défini
+ resource "proxmox_sdn_zone_simple" "lab_zone" {
+  count = var.zone_config.type == "simple" ? 1 : 0
+   id = "labzone"
+   ipam = "pve"
+ }
+
+resource "proxmox_sdn_zone_vlan" "lab_zone" {
+  count = var.zone_config.type == "vlan" ? 1 : 0
+  depends_on = [ module.bridges ]
+  id = "vlabzone"
+  ipam = "pve"
+  bridge = var.lab_bridge_name
+}
+
+# to know what zone was chosen and get its id
+locals {
+  active_zone_id = var.zone_config.type == "vlan" ? proxmox_sdn_zone_vlan.lab_zone[0].id : proxmox_sdn_zone_simple.lab_zone[0].id
+}
+
+# for each vnet (vlan subnet)
 module "sdn_networks" {
-  source   = "../modules/networking"
+  depends_on = [ local.active_zone_id]
+  source   = "../modules/networking/vnets"
   for_each = var.vnets
 
   node_name = var.proxmox.node_name
-  zone_id   = proxmox_sdn_zone_simple.lab_zone.id
+  zone_id   = local.active_zone_id
 
   name       = each.value.name
   vlan_aware = each.value.vlan_aware
+  tag        = each.value.tag
   subnets    = each.value.subnets 
   host_vlans = each.value.host_vlans
-  host_untagged_address = each.value.host_untagged_address
 }
 
 resource "proxmox_sdn_applier" "apply" {

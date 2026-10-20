@@ -4,9 +4,10 @@ variable "proxmox" {
     token_id      = string
     token         = string
     node_name     = string
-    user          = string
+    user          = optional(string)
+    host          = optional(string)
+    password      = optional(string)
   })
-  sensitive = true
 } 
 
 variable "target_storage"  {type = string}
@@ -59,6 +60,10 @@ variable "communicator"{
 variable "qemu" {
   type = bool
   default = true
+}
+
+variable "ssh_host"{
+  type = string
 }
 
 variable "ssh_username"{

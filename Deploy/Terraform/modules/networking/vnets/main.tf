@@ -8,14 +8,15 @@ terraform {
 }
 
 
-# Ajout du vnet
+# Adding the vnet
 resource "proxmox_sdn_vnet" "this_vnet" {
   id       = replace(var.name, "_", "") 
   zone       = var.zone_id
   vlan_aware = var.vlan_aware
+  tag = var.tag
 }
 
-# Sous-réseaux sans dhcp
+# subnet without dhcp
 resource "proxmox_sdn_subnet" "subnet_no_dhcp" {
   for_each = { for k, v in var.subnets : k => v if v.dhcp_range == null }
 
@@ -26,7 +27,7 @@ resource "proxmox_sdn_subnet" "subnet_no_dhcp" {
   
 }
 
-#  Sous-réseaux avec dhcp
+#   subnet with dhcp
 resource "proxmox_sdn_subnet" "subnet_with_dhcp" {
   for_each = { for k, v in var.subnets : k => v if v.dhcp_range != null }
 
@@ -42,20 +43,8 @@ resource "proxmox_sdn_subnet" "subnet_with_dhcp" {
   }
 }
 
-# Ajout de proxmox sur le bridge si host_untagged_ip set
-resource "proxmox_network_linux_bridge" "host_untagged_ip" {
-  count = var.host_untagged_address != null ? 1 : 0
 
-  node_name = var.node_name
-  name      = proxmox_sdn_vnet.this_vnet.id
-  address   = var.host_untagged_address
-
-  depends_on = [
-    proxmox_sdn_vnet.this_vnet
-  ]
-}
-
-# Ajout de l'hote a des vlans si applicable
+# Add the host to a vlan if needed (does not work with vlan zone)
 resource "proxmox_network_linux_vlan" "vlans" {
   for_each = { for v in var.host_vlans : tostring(v.vlan_id) => v }
 
