@@ -1,0 +1,34 @@
+---
+- name: Gather facts for play
+  vyos.vyos.vyos_facts:
+    gather_subset: "!config"
+
+- name: Delete existing interface(s)
+  vyos.vyos.vyos_config:
+    lines:
+      - "delete interfaces wireguard {{ item.interface }}"
+  loop: "{{ wireguard_wg_interfaces | flatten(levels=1) }}"
+  loop_control:
+    label: "{{ item.interface }}"
+
+- name: Configure wireguard server interface settings
+  vyos.vyos.vyos_config:
+    lines:
+      - "set interfaces wireguard {{ item.interface }} address '{{ item.address }}'"
+      - "set interfaces wireguard {{ item.interface }} port '{{ item.port | default(wireguard_port)}}'"
+      - "set interfaces wireguard {{ item.interface }} private-key '{{ item.private_key }}'"      
+      - "set interfaces wireguard {{ item.interface }} description '{{ item.description | default(\"\") }}'"
+  loop: "{{ wireguard_wg_interfaces | flatten(levels=1) }}"
+  loop_control:
+    label: "{{ item.interface }}"
+
+
+- name: Configure wireguard server peer(s) and allowed-ips
+  vyos.vyos.vyos_config:
+    lines:
+      - "set interfaces wireguard {{ item.0.interface }} peer {{ item.1.id }} description '{{ item.1.description }}'"
+      - "set interfaces wireguard {{ item.0.interface }} peer {{ item.1.id }} public-key '{{ item.1.pubkey }}'"
+      - "set interfaces wireguard {{ item.0.interface }} peer {{ item.1.id }} allowed-ips '{{ item.1.allowed_ip }}'"
+  loop: "{{ q('subelements', wireguard_wg_interfaces, 'peer') }}"
+  loop_control:
+    label: "{{ item.0.interface }} -> {{ item.1.id }} -> {{ item.1.allowed_ip }}"

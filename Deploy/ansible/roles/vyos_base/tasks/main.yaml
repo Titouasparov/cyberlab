@@ -1,0 +1,111 @@
+
+- name: Add IP address to interfaces
+  vyos.vyos.vyos_l3_interfaces:
+    config:
+      - name: "{{ interface.key }}"
+        ipv4:
+          - address: "{{ interface.value.ip }}"
+    state: merged
+  loop: "{{ vyos_interfaces_l3 | dict2items | selectattr('value.ip', 'defined')  | list }}"
+  loop_control:
+    loop_var: interface
+
+- name: Enable NAT for subnets
+  vyos.vyos.config:
+    lines:
+      - set nat source rule {{ ansible_loop.index * 10 }} outbound-interface name eth0
+      - set nat source rule {{ ansible_loop.index * 10 }} source address {{ item }}
+      - set nat source rule {{ ansible_loop.index * 10 }} translation address masquerade
+    save: true
+  loop: "{{ [dmz_subnet, intra_subnet] }}"
+  loop_control:
+    extended: true
+    
+- name: "Configurer le pare-feu global et declarer le network_group pour le lab"
+  vyos.vyos.vyos_firewall_global:
+    config:
+      group:
+        network_group:
+          - name: "LAB_INSTALLERS"
+            description: "Sous-reseau de lab en cours de deploiement"
+            members:
+              - address: "{{ intra_subnet }}"
+              - address: "{{ dmz_subnet }}"
+
+- name: Configurer le pare-feu
+  vyos.vyos.vyos_firewall_rules:
+    config:
+      - afi: ipv4
+        rule_sets:
+          - name: ISOLATION_DMZ
+            default_action: return
+            rules:
+              - number: 10
+                action: drop
+                description: "Bloquer DMZ "
+
+          - name: ISOLATION_INTRA
+            default_action: return
+            rules:
+              - number: 10
+                action: drop
+                description: "Bloquer INTRA "
+
+          - filter: forward
+            default_action: accept
+            rules:
+              - number: 5
+                description: "Autoriser les machines en cours de deploiement"
+                action: accept
+                source:
+                  group:
+                    network_group: "LAB_INSTALLERS"
+            
+              - number: 50
+                action: accept
+                state: 
+                  established: true
+                  related: true
+              - number: 100
+                action: jump
+                jump_target: ISOLATION_DMZ
+                source:
+                  address: "{{ dmz_subnet }}"
+              - number: 200
+                action: jump
+                jump_target: ISOLATION_INTRA
+                source:
+                  address: "{{ intra_subnet }}"
+    state: replaced
+
+- name: "set up dhcp"
+  vyos.vyos.vyos_config:
+    lines:
+      # create shared network (subnets on the same bridge)
+      - set service dhcp-server shared-network-name {{ interface.value.name }} subnet {{ interface.value.subnet }} subnet-id {{ interface.value.dhcp.subnet_id }}
+      # Set the start range for a subnet
+      - set service dhcp-server shared-network-name {{ interface.value.name }} subnet {{ interface.value.subnet }} range {{ interface.value.dhcp.range_id }} start {{ interface.value.dhcp.dhcp_start }}
+      # Stop range
+      - set service dhcp-server shared-network-name {{ interface.value.name }} subnet {{ interface.value.subnet }} range {{ interface.value.dhcp.range_id }} stop {{ interface.value.dhcp.dhcp_stop }}
+      # Gateway
+      - set service dhcp-server shared-network-name {{ interface.value.name }} option default-router {{ (interface.value.ip | split('/'))[0] }}
+  loop: "{{ vyos_interfaces_l3 | dict2items }}"
+  when: interface.value.dhcp is defined
+  loop_control:
+    loop_var: interface
+
+- name: "set up dhcp"
+  vyos.vyos.vyos_config:
+    lines:
+      # Gateway
+      - set service dhcp-server shared-network-name {{ interface.value.name }} option default-router {{ (interface.value.ip | split('/'))[0] }}
+      # Set the start range for a subnet
+      - set service dhcp-server shared-network-name {{ interface.value.name }} subnet {{ interface.value.subnet }} subnet-id {{ interface.value.dhcp.subnet_id }}
+      
+      # DHCP ranges
+      - set service dhcp-server shared-network-name {{ interface.value.name }} subnet {{ interface.value.subnet }} range {{ interface.value.dhcp.range_id }} start {{ interface.value.dhcp.dhcp_start }}
+      - set service dhcp-server shared-network-name {{ interface.value.name }} subnet {{ interface.value.subnet }} range {{ interface.value.dhcp.range_id }} stop {{ interface.value.dhcp.dhcp_stop }}
+  loop: "{{ vyos_interfaces_l3 | dict2items }}"
+  when: interface.value.dhcp is defined
+  loop_control:
+    loop_var: interface

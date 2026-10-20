@@ -1,0 +1,12 @@
+Departments/Engineering
+Departments/Sales
+Departments/Marketing
+Departments/HR
+Departments/Finance
+Departments/Sales/Workstations
+Departments/IT
+Locations
+Locations/Paris
+Locations/Lyon
+Locations/Remote
+Service Accounts

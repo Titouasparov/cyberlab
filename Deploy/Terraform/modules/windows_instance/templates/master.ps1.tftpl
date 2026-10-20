@@ -1,0 +1,13 @@
+#ps1_sysnative
+
+Rename-Computer -NewName "${hostname}" -Force
+
+%{ for content in script_contents }
+Write-Host "=== Starting next script ==="
+
+${content}
+
+Write-Host "=== Done ==="
+%{ endfor }
+
+Restart-Computer -Force

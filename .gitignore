@@ -1,0 +1,66 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# --- Terraform
+.terraform
+
+# --- Environnement virtuel & UV ---
+.venv/
+env/
+venv/
+ENV/
+.env
+
+# --- Sorties / Fichiers générés du projet ---
+# (Si tu ne veux pas versionner les configs WireGuard locales générées)
+output/
+**/output/
+
+# --- IDEs & Éditeurs ---
+.vscode/
+.idea/
+*.swp
+*.swo
+.project
+.pydevproject
+.settings/
+.obsidian
+
+# --- OS ---
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# backups
+*.backup
+*.iso
+*.iso.lock
+downloaded_additional_iso_path_1/
+
+# Sensitive files
+/Wireguard/

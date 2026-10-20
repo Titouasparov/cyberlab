@@ -1,0 +1,11 @@
+#SPDX-License-Identifier: MIT-0
+---
+- name: Configure wireguard server
+  include_tasks: config-server.yaml
+  when:
+    - wireguard_configure == "server"
+
+- name: Configure wireguard client
+  include_tasks: config-client.yaml
+  when:
+    - wireguard_configure == "client"

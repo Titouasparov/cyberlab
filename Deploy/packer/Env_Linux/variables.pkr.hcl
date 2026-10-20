@@ -1,0 +1,82 @@
+variable "proxmox" {
+  type = object({
+    api_url       = string
+    token_id      = string
+    token         = string
+    node_name     = string
+    user          = string
+  })
+  sensitive = true
+} 
+
+variable "target_storage"  {type = string}
+
+variable "template_name" {type = string}
+variable "vm_id" {type = number}
+
+variable "network_adapters" {
+  type = map(object({
+    bridge      = string
+    model       = optional(string, "virtio")
+    vlan_tag    = optional(number)
+    mac_address = optional(string)
+    firewall    = optional(bool, false)
+  }))
+}
+
+variable "http_directory" {
+  type = string
+  default = null
+}
+
+variable "bios" {
+  type = string
+  default = "ovmf"
+}
+
+variable "cores"{
+  type = number
+  default = 2
+}
+variable "memory"{
+  type = number
+  default = 4096
+}
+variable "disk_size"{
+  type = string
+  default = "20G"
+}
+variable "os_iso_file" { type = string }
+variable "provisioning_scripts" { 
+  type = list(string) 
+  default=null
+}
+
+variable "communicator"{
+  type = string
+  default = "ssh"
+}
+variable "qemu" {
+  type = bool
+  default = true
+}
+
+variable "ssh_username"{
+  type = string
+  default = "root"
+}
+
+variable "ssh_password"{
+  type = string
+  default = "packer456"
+}
+
+variable "boot_commands"{
+  type = list(string)
+  default = null
+}
+
+variable "gateaway" {
+  type = string
+  default = ""
+}

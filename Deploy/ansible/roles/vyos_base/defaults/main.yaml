@@ -1,0 +1,3 @@
+vyos_interfaces_l3: {}
+dmz_if: "vndmz"
+intra_if: "vnintra"

@@ -1,0 +1,89 @@
+variable "target_node" {
+  description = "Node name"
+  type        = string
+  default = "proxmox"
+}
+
+variable "vm_id" {
+  description = "VM id"
+  type        = number
+  default = null
+}
+
+variable "vm_name" {
+  description = "VM name"
+  type        = string
+}
+
+variable "template_id" {
+  description = "Template id to clone"
+  type        = number
+}
+
+variable "network_name" {
+  description = "Network interface"
+  type        = string
+  default     = "vmbr_lab"
+}
+
+
+variable "vlan_tag" {
+  description = "vlan tag"
+  type        = number
+  default     = null
+}
+
+variable "cloud_init_datastore" {
+  description = "Cloud init datastore"
+  type        = string
+  default     = "super_data"
+}
+
+variable "data_store" {
+  description = "datastore"
+  type        = string
+  default     = "local"
+}
+
+variable "user_data_file_id" {
+  description = "user-data file id"
+  type        = string
+  default     = null
+}
+
+variable "admin_username" {
+  description = "Admin's name"
+  type        = string
+  default     = "Administrator"
+}
+
+variable "admin_password" {
+  description = "Admin's password"
+  type        = string
+  sensitive   = true
+}
+
+variable "ip_address" {
+  description = "Static IP Address"
+  type        = string
+  default     = "dhcp"
+}
+
+variable "gateway" {
+  description = "Default Gateaway"
+  type        = string
+  default     = null
+}
+
+# variable "setup_script" {
+#   description = "setup_script"
+#   type = string
+#   default = null
+# }
+
+
+variable "scripts_to_run" {
+  description = "Script list to run"
+  type        = list(string)
+  default     = []
+}

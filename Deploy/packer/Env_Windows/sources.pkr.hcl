@@ -1,0 +1,85 @@
+source "proxmox-iso" "base-windows" {
+  template_name  = var.template_name
+  vm_id = var.vm_id
+  
+  #Proxmox connexion
+  proxmox_url              = var.proxmox.api_url
+  username                 = var.proxmox.api_token_id
+  token                    = var.proxmox.api_token
+  node                     = var.proxmox.node_name
+  insecure_skip_tls_verify = true
+
+  # Specs
+  os          = "win11"
+  machine     = "q35"
+  bios        = "ovmf"
+  cpu_type    = "host"
+  cores   = var.cores
+  memory  = var.memory
+  qemu_agent  = true
+
+  # Cloud init for sending commands
+  cloud_init = true
+  cloud_init_storage_pool = var.target_storage
+
+  scsi_controller = "virtio-scsi-pci"
+
+  efi_config {
+    efi_storage_pool  = var.target_storage
+    pre_enrolled_keys = true
+    efi_type          = "4m"
+  }
+
+  # ISO
+  boot_iso {
+    type             = "sata"
+    iso_file         = var.os_iso_file
+    #iso_url          = "https://go.microsoft.com/fwlink/p/?LinkID=2195280&clcid=0x409&culture=en-us&country=US"
+    iso_checksum     = "none"  
+    iso_storage_pool = "local"
+    unmount          = true
+  }
+
+  network_adapters {
+    model = "virtio"
+    bridge   = var.bridge
+    firewall = false
+    vlan_tag = var.vlan_tag
+  }
+
+  disks {
+  type              = "scsi"
+  disk_size         = "60G"
+  storage_pool      = var.target_storage
+  }
+
+  additional_iso_files {
+    type             = "sata"
+    cd_label         = "UNATTEND"
+    iso_storage_pool = "local"
+    unmount          = true
+    cd_files = var.unattend_files
+  }
+
+  # Virtio
+  additional_iso_files {
+    type             = "sata"
+    iso_url         = "https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/archive-virtio/virtio-win-0.1.302-1/virtio-win-0.1.302.iso"
+    iso_storage_pool = "local"
+    iso_checksum = "none"
+    unmount          = true
+  }
+
+
+  communicator   = "winrm"
+  winrm_username = "Administrator"
+  winrm_password = var.admin_password
+  winrm_use_ssl  = false
+  winrm_insecure = true
+  winrm_timeout  = "1h"
+  
+  # Avoid being blocked on the first screen
+  boot_wait    = "3s"
+  boot_command = ["<spacebar><wait><spacebar><wait><spacebar><wait><spacebar>"]
+
+}

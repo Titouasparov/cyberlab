@@ -1,0 +1,33 @@
+---
+
+vyos_interfaces_l3: {
+  "eth0": {
+    "name": "management",
+    "subnet" : "10.10.0.0/24",
+  },
+
+  "eth1": {
+    "name": "dmz",
+    "ip": "10.20.0.1/24",
+    "subnet" : "10.20.0.0/24",
+    "dhcp":{
+      "subnet_id": 1,
+      "range_id": 0,
+      "dhcp_start": "10.20.0.100",
+      "dhcp_stop": "10.20.0.200",
+    }
+  },
+  "eth2": {
+    "name": "intra",
+    "ip": "10.30.0.1/24",
+    "subnet" : "10.30.0.0/24",
+    "dhcp": {
+      "subnet_id": 2,
+      "range_id": 0,
+      "dhcp_start": "10.30.0.100",
+      "dhcp_stop": "10.30.0.200"
+    }
+  }
+}
+
+wireguard_config_dir: "{{ playbook_dir }}/files/wireguard"
