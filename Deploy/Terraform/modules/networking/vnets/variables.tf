@@ -1,10 +1,10 @@
 variable "zone_id" { type = string }
 variable "node_name" { type = string }
 variable "name" { type = string }
-variable "host_untagged_address" {
-  type    = string
+variable "tag" {
+  type = number
   default = null
-}
+  }
 
 variable "subnets" {
   type = map(object({

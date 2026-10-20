@@ -43,14 +43,9 @@ module "vyos_router" {
   qemu_agent = false
 
   network_interfaces = [
-    { bridge = "vnmgmt" },
-    { bridge = "vndmz" },
-    { bridge = "vnintra" }
+    { bridge = "vmbrlan" }
   ]
 
-
-  admin_user = "vyos"
-  admin_password = "vyos"
-
+  # no credentials (does not work with vyos it has to be changed in packer or ansible)
   user_data_file_id = proxmox_virtual_environment_file.vyos_user_data.id
 }

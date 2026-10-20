@@ -1,52 +1,35 @@
-vnets = {
-  # 1. Réseau de Transit / Management (avec SNAT et DHCP Proxmox)
-  "mgmt" = {
-    name       = "vnmgmt"
-    vlan_aware = false
-    #host_untagged_address = "10.10.0.254"
-    subnets = {
-      "subnet_mgmt" = {
-        address = "10.10.0.254/24"
-        gateway = "10.10.0.254"
-        snat    = true
-        # dhcp_range = {
-        #   start_address = "10.10.0.100"
-        #   end_address   = "10.10.0.150"
-        # }
-      }
-    }
-  },
+bridges= {
+  "vmbrlan": {
+    address = "10.10.0.254/24"
+    vlan_aware = true
+    snat = true
+  }
+}
 
-  # 2. Réseau DMZ 
+lab_bridge_name = "vmbrlan"
+
+vnets = {
+
+  # vlan DMZ 
   "dmz" = {
-    name       = "vndmz"
-    vlan_aware = false
-    
+    name       = "vldmz"    
+    tag = 10
     subnets = {
       "subnet_dmz" = {
         address = "10.20.0.254/24"
-        snat    = false
       }
     }
   },
 
-  # 3. Réseau Interne
+  # intra vlan
   "intra" = {
-    name       = "vnintra"
+    name       = "vlintra"
     vlan_aware = false
-    
+    tag = 20
     subnets = {
       "subnet_intra" = {
         address = "10.30.0.254/24"
-        snat    = false
       }
     }
   }
-  # host_vlans = [
-  #   {
-  #     vlan_id = 10
-  #     address = "10.10.0.254/24"
-  #     comment = "management"
-  #   }
-  # ]
 }

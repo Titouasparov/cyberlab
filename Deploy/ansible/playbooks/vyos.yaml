@@ -1,14 +1,13 @@
 ---
-
 # - name: "debug"
 #   hosts: vyos
 #   tasks:
 #     - name : "compute varible"
 #       set_fact:
-#         dhcpsubnet: "{{vyos_interfaces_l3 | dict2items | selectattr('value.dhcp','none')}}"
+#         debugvar: "{{ (vyos_interfaces_l3 | dict2items | json_query('[?value.dhcp].value')) + (vyos_interfaces_l3 | dict2items | json_query('[*].value.vifs[?dhcp][]')) }}"
 #     - name : "debug"
 #       ansible.builtin.debug:
-#         var: dhcpsubnet
+#         var: debugvar
        
 
 
@@ -17,10 +16,10 @@
   roles:
     - role : vyos_base
       vars:
-        management_subnet: "{{ (vyos_interfaces_l3 | dict2items | selectattr('value.name','equalto','management'))[0]['value']['subnet']}}"
-        dmz_subnet: "{{ (vyos_interfaces_l3 | dict2items | selectattr('value.name','equalto','dmz'))[0]['value']['subnet']}}"
-        intra_subnet: "{{ (vyos_interfaces_l3 | dict2items | selectattr('value.name','equalto','intra'))[0]['value']['subnet']}}"
+        management_subnet: "{{ vyos_interfaces_l3 | dict2items | json_query('[].value | [?name==`management`].subnet | [0]') }}"
+        dmz_subnet: "{{ vyos_interfaces_l3 | dict2items | json_query('[].value.vifs[?name==`dmz`] | [].subnet | [0]') }}"
+        intra_subnet: "{{ vyos_interfaces_l3 | dict2items | json_query('[].value.vifs[?name==`intra`] | [].subnet | [0]') }}"
 
-    - role : vyos_wireguard
-      vars:
-        wireguard_configure: "server"
+    # - role : vyos_wireguard
+    #   vars:
+    #     wireguard_configure: "server"

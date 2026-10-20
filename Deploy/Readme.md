@@ -14,6 +14,10 @@ cd "Deploy/Terraform/01-network"
 terraform apply -var-file="../global.tfvars"
 ```
 
+```bash
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/01-network/ apply -var-file=/tmp/vars.json && rm /tmp/vars.json
+```
+
 Takes as argument
 
 - Zone name
@@ -100,7 +104,8 @@ ANSIBLE_CONFIG=./ansible.cfg uvx --from ansible-core --with ansible-pylibssh ans
 ```
 with sops:
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && ANSIBLE_CONFIG=ansible/ansible.cfg uvx --from ansible-core --with ansible-pylibssh ansible-playbook ansible/playbooks/vyos.yaml -e "@/tmp/vars.json" -e "@Wireguard/server/vars.json" && rm /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && ANSIBLE_CONFIG=ansible/ansible.cfg  ansible-playbook a
+nsible/playbooks/vyos.yaml -e "@/tmp/vars.json" -e "@../Wireguard/server/vars.json" && rm /tmp/vars.json
 ```
 
 
