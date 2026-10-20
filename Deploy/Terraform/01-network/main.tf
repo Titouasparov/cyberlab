@@ -56,7 +56,7 @@ module "sdn_networks" {
   source   = "../modules/networking"
   for_each = var.vnets
 
-  node_name = var.node_name
+  node_name = var.proxmox.node_name
   zone_id   = proxmox_sdn_zone_simple.lab_zone.id
 
   name       = each.value.name
