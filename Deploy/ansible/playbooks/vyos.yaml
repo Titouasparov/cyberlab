@@ -23,8 +23,9 @@
       #if natting bridges
         # dmz_subnet: "{{ vyos_interfaces_l3 | dict2items | json_query('[?value.name==`dmz`] | [].value.subnet | [0]') }}"
         # intra_subnet: "{{ vyos_interfaces_l3 | dict2items | json_query('[?value.name==`intra`] | [].value.subnet | [0]') }}"
-
         
-    # - role : vyos_wireguard
-    #   vars:
-    #     wireguard_configure: "server"
+    - role : vyos_wireguard
+      vars:
+        wireguard_configure: "server"
+
+    - role: vyos_firewall

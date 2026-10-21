@@ -73,19 +73,20 @@ Generate wg configuration files:
 ```bash
 uv run cyberlab wg \
 --server-interface wg0 \
---peer-subnet 10.40.0.0/24 \
---server-address 10.40.0.1/22 \
+--peer-subnet 10.100.0.0/24 \
+--server-address 10.100.0.1/20 \
 --server-port 51820 \
 --peer-port 4444 \
 --peer-endpoint-ip 192.168.1.20 \
 --peer-num-peers 1 \
 --peer-allowed-ips "10.0.0.0/8" \
---server-output-dir ../Wireguard/
+--server-output-dir ../Wireguard/ \
+--reset-peers
   
 uv run cyberlab wg \
 --server-interface wg0 \
---peer-subnet 10.40.10.0/24 \
---server-address 10.40.0.1/22 \
+--peer-subnet 10.100.10.0/24 \
+--server-address 10.100.0.1/20 \
 --server-port 51820 \
 --peer-port 4444 \
 --peer-endpoint-ip 192.168.1.20 \
@@ -109,7 +110,10 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook ansible/playbooks/vyos.yaml 
   -e "@../Wireguard/server/vars.json"
 ```
 
-
+To connect via proxmox with port forwarding
+```bash
+iptables -t nat -A PREROUTING -p udp --dport 4444 -j DNAT --to-destination 10.10.0.1:51820
+```
 # 4 - VMs
 
 ## DC

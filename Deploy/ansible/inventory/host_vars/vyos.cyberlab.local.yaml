@@ -33,6 +33,10 @@ vyos_interfaces_l3: {
 
 wireguard_config_dir: "{{ playbook_dir }}/files/wireguard"
 
+vpn_interface: "wg0"
+vpn_management_subnet: "10.100.0.0/24"
+vpn_dmz_subnet: "10.100.10.0/24"
+
 # # novlan conf
 # vyos_interfaces_l3: {
 #    "eth0": {

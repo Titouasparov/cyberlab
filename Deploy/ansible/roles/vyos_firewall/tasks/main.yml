@@ -1,0 +1,181 @@
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for vyos_firewall
+
+# - name: compute dynamic value for vpn
+#   ansible.builtin.set_fact:
+#     vpn_dmz_interface: "{{vpn_interfaces | selectattr('name', 'equalto', 'dmz') | map(attribute='interface') | first}}"
+#     vpn_dmz_subnet: "{{vpn_interfaces | selectattr('name', 'equalto', 'dmz') | map(attribute='subnet') | first}}"
+
+#     vpn_management_interface: "{{vpn_interfaces | selectattr('name', 'equalto', 'management') | map(attribute='interface') | first}}"
+#     vpn_management_subnet: "{{vpn_interfaces | selectattr('name', 'equalto', 'management') | map(attribute='subnet') | first}}"
+
+- name: Set state policy
+  vyos.vyos.vyos_firewall_global:
+    config:
+      state_policy:
+        - connection_type: established
+          action: accept
+        - connection_type: related
+          action: accept
+    state: merged
+
+- name: Create network groups
+  vyos.vyos.vyos_firewall_global:
+    config:
+      group:
+        network_group:
+          - name: management
+            afi: ipv4
+            description: "Management group Access All"
+            members:
+              - address: "{{ management_subnet }}"
+          - name: dmz
+            afi: ipv4
+            description: "DMZ zone, no internet no access to intra"
+            members:
+              - address: "{{ dmz_subnet }}"
+          - name: intra
+            afi: ipv4
+            description: "Intra zone, access to dmz but no internet"
+            members:
+              - address: "{{ intra_subnet }}"
+          - name: vpn-dmz
+            afi: ipv4
+            members:
+              - address: "{{ vpn_dmz_subnet }}"
+          - name: vpn-management
+            afi: ipv4
+            members:
+              - address: "{{ vpn_management_subnet }}"
+          - name: "LAB_INSTALLERS"
+            afi: ipv4
+            description: "group allowing everything for deployment"
+            members:
+              - address: "{{ intra_subnet }}"
+              - address: "{{ dmz_subnet }}"
+    state: merged
+
+- name: Create zones and assign interfaces
+  vyos.vyos.vyos_config:
+    lines:
+      - delete firewall zone
+      # Zone Management
+      - set firewall zone management description "Zone Management"
+      - set firewall zone management member interface "{{ management_interface }}"
+      
+      # Zone DMZ
+      - set firewall zone dmz description "Zone DMZ"
+      - set firewall zone dmz member interface "{{ dmz_interface }}"
+
+      # Zone Intra
+      - set firewall zone intra description "Zone Interne"
+      - set firewall zone intra member interface "{{ intra_interface }}"
+
+      # Zone Vpn 
+      - set firewall zone vpn description "VPN"
+      - set firewall zone vpn member interface "{{ vpn_interface }}"
+
+    save: true
+
+- name: Define rulesets
+  vyos.vyos.vyos_firewall_rules:
+    config:
+      - afi: ipv4
+        rule_sets:
+          - name: DMZ-TO-INTRA
+            default_action: drop
+
+          - name: INTRA-TO-DMZ
+            default_action: accept
+
+          - name: ANY-TO-MANAGEMENT # Will block traffic to internet because the management subnet is the one connected to internet
+            default_action: drop
+            rules:
+              - number: 5
+                action: accept
+                source:
+                  group:
+                    network_group: "LAB_INSTALLERS"
+
+          - name: MANAGEMENT-TO-ANY
+            default_action: accept
+
+          - name: ISOLATION_DMZ
+            default_action: return
+            rules:
+              - number: 5
+                action: accept
+                source:
+                  group:
+                    network_group: "LAB_INSTALLERS"
+              - number: 10
+                action: drop
+                description: "Block DMZ"
+          
+          - name: VPN-TO-MANAGEMENT
+            default_action: drop
+            rules:
+              - number: 5
+                action: jump
+                jump_target: MANAGEMENT-TO-ANY
+                source:
+                  group:
+                    network_group: "vpn-dmz"
+                description: "Jump to management rules for valid VPN subnet"
+
+          - name: VPN-TO-DMZ
+            default_action: drop
+            rules:
+              - number: 5
+                action: accept
+                source:
+                  group:
+                    network_group: "vpn-dmz"
+                description: "Allow from vpn dmz to dmz"
+              - number: 6
+                action: jump
+                jump_target: MANAGEMENT-TO-ANY
+                source:
+                  group:
+                    network_group: "vpn-management"
+                description: "Allow vpn_management_subnet to DMZ"
+          
+          - name: VPN-TO-INTRA
+            default_action: drop
+            rules:
+              - number: 5
+                action: drop
+                source:
+                  group:
+                    network_group: "vpn-dmz"
+                description: "vpn dmz to intra denied"
+              - number: 10
+                action: jump
+                jump_target: MANAGEMENT-TO-ANY
+                source:
+                  group:
+                    network_group: "vpn-management"
+                description: "Jump from management to dmz"
+
+          
+
+
+- name: Set inter-zone rules 
+  vyos.vyos.vyos_config:
+    lines:
+      # Trafic -> DMZ
+      - set firewall zone dmz from intra firewall name "INTRA-TO-DMZ"
+      - set firewall zone dmz from management firewall name "MANAGEMENT-TO-ANY"
+      - set firewall zone dmz from vpn firewall name "VPN-TO-DMZ"
+
+      # Trafic -> Intra
+      - set firewall zone intra from management firewall name "MANAGEMENT-TO-ANY"
+      - set firewall zone intra from dmz firewall name "DMZ-TO-INTRA"
+      - set firewall zone intra from vpn firewall name "VPN-TO-INTRA"
+
+      # Trafic -> Management
+      - set firewall zone management from intra firewall name "ANY-TO-MANAGEMENT"
+      - set firewall zone management from dmz firewall name "ANY-TO-MANAGEMENT"
+      - set firewall zone vpn from vpn firewall name "VPN-TO-MANAGEMENT"
+    save: true

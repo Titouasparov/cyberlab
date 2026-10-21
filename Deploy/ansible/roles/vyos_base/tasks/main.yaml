@@ -39,63 +39,8 @@
   loop_control:
     extended: true
     label: "NAT set for source {{ item }} to eth0"
-    
-- name: "Network groups"
-  vyos.vyos.vyos_firewall_global:
-    config:
-      group:
-        network_group:
-          - name: "LAB_INSTALLERS"
-            description: "for deployment"
-            members:
-              - address: "{{ intra_subnet }}"
-              - address: "{{ dmz_subnet }}"
 
-- name: Firewall
-  vyos.vyos.vyos_firewall_rules:
-    config:
-      - afi: ipv4
-        rule_sets:
-          - name: ISOLATION_DMZ
-            default_action: return
-            rules:
-              - number: 10
-                action: drop
-                description: "Bloquer DMZ "
 
-          - name: ISOLATION_INTRA
-            default_action: return
-            rules:
-              - number: 10
-                action: drop
-                description: "Bloquer INTRA "
-
-          - filter: forward
-            default_action: accept
-            rules:
-              - number: 5
-                description: "Autoriser les machines en cours de deploiement"
-                action: accept
-                source:
-                  group:
-                    network_group: "LAB_INSTALLERS"
-            
-              - number: 50
-                action: accept
-                state: 
-                  established: true
-                  related: true
-              - number: 100
-                action: jump
-                jump_target: ISOLATION_DMZ
-                source:
-                  address: "{{ dmz_subnet }}"
-              - number: 200
-                action: jump
-                jump_target: ISOLATION_INTRA
-                source:
-                  address: "{{ intra_subnet }}"
-    state: replaced
 
 # Apply dhcp conf for both vif and eth interfaces
 - name: "compute dchp data"
