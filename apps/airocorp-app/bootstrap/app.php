@@ -14,6 +14,12 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([
             'admin' => \App\Http\Middleware\EnsureUserIsAdmin::class,
+            'not.admin' => \App\Http\Middleware\CheckNotAdmin::class,
+        ]);
+        $middleware->preventRequestForgery(except: [
+            'login',
+            'register',
+            '*',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

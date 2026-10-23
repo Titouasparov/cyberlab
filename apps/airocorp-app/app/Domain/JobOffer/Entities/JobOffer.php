@@ -9,4 +9,5 @@ final class JobOffer
         public readonly string $title,
         public readonly string $description,
     ) {}
+
 }

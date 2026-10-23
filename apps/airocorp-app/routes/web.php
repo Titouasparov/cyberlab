@@ -19,7 +19,7 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/applications', [ApplicationController::class, 'index'])->name('applications');
-    Route::get('/jobs/{jobOffer}/apply', [ApplicationController::class, 'create'])->name('apply.form');
+    Route::get('/jobs/{jobOffer}/apply', [ApplicationController::class, 'create'])->middleware('not.admin')->name('apply.form');
     Route::post('/jobs/{jobOffer}/apply', [ApplicationController::class, 'store'])
         ->middleware('not.admin')
         ->name('apply');

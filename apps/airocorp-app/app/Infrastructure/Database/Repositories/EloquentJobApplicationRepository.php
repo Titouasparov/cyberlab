@@ -7,7 +7,10 @@ use App\Domain\Application\Enums\ApplicationState;
 use App\Domain\Application\Repositories\JobApplicationRepositoryInterface;
 use App\Domain\Application\ValueObjects\ApplicationDetails;
 use App\Domain\JobOffer\Entities\JobOffer;
+use App\Domain\User\Entities\User;
+
 use App\Models\JobApplication as Model;
+use Override;
 
 final class EloquentJobApplicationRepository implements JobApplicationRepositoryInterface
 {
@@ -46,6 +49,16 @@ final class EloquentJobApplicationRepository implements JobApplicationRepository
         $offer = $m->relationLoaded('jobOffer') && $m->jobOffer
             ? new JobOffer($m->jobOffer->id, $m->jobOffer->title, $m->jobOffer->description)
             : null;
+        
+        $user = $m->relationLoaded('user') && $m->user
+            ? new User(
+                id: $m->user->id,
+                name: $m->user->name,
+                email: $m->user->email,
+                isAdmin: (bool) $m->user->isAdmin,
+                profilePicture: $m->user->profile_picture,
+            )
+            : null;
 
         return new JobApplication(
             $m->id,
@@ -54,6 +67,17 @@ final class EloquentJobApplicationRepository implements JobApplicationRepository
             new ApplicationDetails(ApplicationState::from($m->state), $m->resume_path, $m->motivation_letter),
             $offer,
             $m->created_at?->toDateTimeImmutable(),
+            $user,
         );
+    }
+
+    #[Override]
+    public function getAll(): array
+    {
+        return Model::with(['jobOffer', 'user'])
+        ->latest()
+        ->get()
+        ->map(fn (Model $m) => $this->toEntity($m))
+        ->all();
     }
 }

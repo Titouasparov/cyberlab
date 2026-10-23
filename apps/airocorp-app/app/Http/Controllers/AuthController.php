@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\LoginRequest;
 use App\Application\UseCases\User\CreateUserUseCase;
 use App\Application\UseCases\User\LoginUserUseCase;
+use App\Application\DTO\RegisterUserDTO;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -26,7 +28,13 @@ final class AuthController
         $picture = $request->file('profile_picture')?->store('profile-pictures', 'public');
 
         try {
-            $user = $useCase->execute($data['name'], $data['email'], $data['password'], $picture);
+            $userDTO = new RegisterUserDTO(
+                name: $data['name'],
+                email: $data['email'],
+                password: $data['password'],
+                profilePicture: $picture,
+            );
+            $user = $useCase->execute($userDTO);
         } catch (\DomainException $e) {
             return back()->withInput($request->except('password', 'password_confirmation'))
                 ->withErrors(['email' => $e->getMessage()]);
@@ -44,12 +52,9 @@ final class AuthController
         return view('auth.login');
     }
 
-    public function login(Request $request, LoginUserUseCase $loginUseCase)
+    public function login(LoginRequest $request, LoginUserUseCase $loginUseCase)
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ]);
+        $credentials = $request->validated();
 
         $user = $loginUseCase->execute($credentials['email'], $credentials['password']);
 
@@ -81,4 +86,6 @@ final class AuthController
 
         return redirect()->route('home');
     }
+
+
 }

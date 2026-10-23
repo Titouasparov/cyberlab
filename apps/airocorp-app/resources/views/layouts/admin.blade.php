@@ -7,31 +7,32 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/airocorp.css') }}">
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body>
-<header class="site-header admin-header">
-    <div class="wrap">
-        <a class="logo" href="{{ route('admin.dashboard') }}">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
-            Airocorp <span class="badge-hr" style="font-size: 0.75rem; background: #ffa600; padding: 2px 8px; border-radius: 4px; margin-left: 8px;">HR Space</span>
+<body class="flex min-h-screen flex-col bg-cloud font-sans leading-relaxed text-ink">
+<header class="bg-night text-white">
+    <div class="mx-auto flex w-[min(1120px,92vw)] flex-wrap items-center justify-between gap-4 py-3.5">
+        <a class="flex items-center gap-2.5 font-head text-[1.35rem] font-bold text-white no-underline" href="{{ route('admin.dashboard') }}">
+            <svg class="size-7 text-brand" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
+            Airocorp
+            <span class="ml-2 rounded bg-brand px-2 py-0.5 font-sans text-xs font-semibold text-night">HR Space</span>
         </a>
 
-       <nav class="nav" aria-label="HR Navigation">
-            <a href="{{ route('admin.dashboard') }}">Overview</a>
+        <nav class="flex flex-wrap items-center gap-5" aria-label="HR Navigation">
+            <a class="font-medium text-[#cfdceb] no-underline hover:text-white" href="{{ route('admin.dashboard') }}">Management</a>
 
             @auth
-                <span class="who">
+                <span class="flex items-center gap-2 text-white">
                     @if(auth()->user()->profile_picture)
-                        <img class="avatar" src="{{ asset('storage/' . auth()->user()->profile_picture) }}" alt="">
+                        <img class="size-[34px] rounded-full object-cover" src="{{ asset('storage/' . auth()->user()->profile_picture) }}" alt="">
                     @else
-                        <span class="avatar" aria-hidden="true">{{ strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span>
+                        <span class="inline-grid size-[34px] place-items-center rounded-full bg-brand text-sm font-bold text-night" aria-hidden="true">{{ strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span>
                     @endif
                     {{ auth()->user()->name }}
                 </span>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button class="btn-link" type="submit">Sign out</button>
+                    <button class="cursor-pointer font-medium text-[#cfdceb] hover:text-white" type="submit">Sign out</button>
                 </form>
             @endauth
         </nav>
@@ -40,7 +41,7 @@
 
 @include('partials.flash')
 
-<main class="admin-main">
+<main class="flex-1">
     @yield('content')
 </main>
 

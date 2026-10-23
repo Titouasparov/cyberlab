@@ -37,10 +37,16 @@ final class ApplicationController
         ]);
 
         try {
-            $userId = request()->user()->id;
-            $originalName = $request->file('resume')->getClientOriginalName();
-            $path = $request->file('resume')->storeAs('resumes/' . $userId, $originalName, 'local');
-            $useCase->execute($request->user()->id, $jobOffer, $path, $data['motivation_letter']);
+            $userId = $request->user()->id;
+
+
+            $useCase->execute(
+                userId: $userId,
+                jobOfferId: $jobOffer,
+                resumeFile: $request->file('resume'),
+                motivationLetter: $data['motivation_letter']
+            );
+
         } catch (AlreadyAppliedException $e) {
             return redirect()->route('applications')->withErrors(['apply' => $e->getMessage()]);
         } catch (JobOfferNotFoundException) {

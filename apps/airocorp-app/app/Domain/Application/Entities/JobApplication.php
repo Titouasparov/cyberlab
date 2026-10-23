@@ -4,6 +4,7 @@ namespace App\Domain\Application\Entities;
 
 use App\Domain\Application\ValueObjects\ApplicationDetails;
 use App\Domain\JobOffer\Entities\JobOffer;
+use App\Domain\User\Entities\User;
 
 final class JobApplication
 {
@@ -14,5 +15,6 @@ final class JobApplication
         public readonly ApplicationDetails $details,
         public readonly ?JobOffer $jobOffer = null,
         public readonly ?\DateTimeImmutable $appliedAt = null,
+        public readonly ?User $user = null
     ) {}
 }

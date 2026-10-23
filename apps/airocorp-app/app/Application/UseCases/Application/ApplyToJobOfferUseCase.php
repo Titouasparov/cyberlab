@@ -9,6 +9,8 @@ use App\Domain\Application\Repositories\JobApplicationRepositoryInterface;
 use App\Domain\Application\ValueObjects\ApplicationDetails;
 use App\Domain\JobOffer\Exceptions\JobOfferNotFoundException;
 use App\Domain\JobOffer\Repositories\JobOfferRepositoryInterface;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 final class ApplyToJobOfferUseCase
 {
@@ -17,8 +19,9 @@ final class ApplyToJobOfferUseCase
         private JobOfferRepositoryInterface $offers,
     ) {}
 
-    public function execute(int $userId, int $jobOfferId, string $resumePath, string $motivationLetter): JobApplication
+    public function execute(int $userId, int $jobOfferId, string $motivationLetter, UploadedFile $resumeFile): JobApplication
     {
+        // 1. Validation des règles métiers
         if ($this->offers->findById($jobOfferId) === null) {
             throw new JobOfferNotFoundException();
         }
@@ -26,6 +29,9 @@ final class ApplyToJobOfferUseCase
         if ($this->applications->exists($jobOfferId, $userId)) {
             throw new AlreadyAppliedException();
         }
+
+        $originalName = time() . '_' . $resumeFile->getClientOriginalName();
+        $resumePath = $resumeFile->storeAs('resumes/' . $userId, $originalName, 'public');
 
         return $this->applications->save(new JobApplication(
             null,

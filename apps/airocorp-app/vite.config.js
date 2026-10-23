@@ -17,6 +17,11 @@ export default defineConfig({
         tailwindcss(),
     ],
     server: {
+        host: '0.0.0.0',
+        cors: true, // <-- Déplacé ici, directement sous server
+        hmr: {
+            host: '192.168.1.47',
+        },
         watch: {
             ignored: ['**/storage/framework/views/**'],
         },

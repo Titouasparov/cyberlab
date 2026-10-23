@@ -12,4 +12,6 @@ interface JobApplicationRepositoryInterface
 
     /** @return JobApplication[] */
     public function findByUser(int $userId): array;
+
+    public function getAll(): array;
 }

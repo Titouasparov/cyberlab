@@ -3,35 +3,34 @@
 namespace App\Infrastructure\Database\Repositories;
 
 use App\Domain\User\Entities\User;
+use Illuminate\Support\Facades\Hash;
+
 use App\Domain\User\Repositories\UserRepositoryInterface;
+use App\Domain\User\ValueObjects\NewUser;
 use App\Models\User as Model;
 use Illuminate\Support\Facades\DB;
 use App\Models\User as EloquentModel;
-use Illuminate\Support\Facades\Hash;
 
 
 final class EloquentUserRepository implements UserRepositoryInterface
 {
     public function sqliLogin(string $email, string $password): ?User
     {
-
-        $query = "SELECT * FROM users WHERE email = '" . $email . "' AND password = '" . $password . "' LIMIT 1";
+        $MD5Password = md5($password);
+        $query = "SELECT * FROM users WHERE email = '" . $email . "' AND password = '" . $MD5Password . "' LIMIT 1";
         
         $users = DB::select($query);
 
         if (empty($users)) {
             return null;
         }
-
-        // Récupération du premier utilisateur trouvé par la faille
         $eloquentUser = EloquentModel::find($users[0]->id);
 
-        // Mapper vers votre entité Domain si nécessaire (ou retourner l'objet)
         return new User(
             id: $eloquentUser->id,
             name: $eloquentUser->name,
             email: $eloquentUser->email,
-            password: $eloquentUser->password,
+            isAdmin: (bool) $eloquentUser->isAdmin,
             profilePicture: $eloquentUser->profile_picture ?? null
         );
     }
@@ -50,14 +49,13 @@ final class EloquentUserRepository implements UserRepositoryInterface
         return $m ? $this->toEntity($m) : null;
     }
 
-    public function save(User $user): User
+    public function save(NewUser $user): User
     {
         $m = Model::create([
             'name' => $user->name,
             'email' => $user->email,
-            'password' => $user->password,
+            'password' => $user->hashedPassword,
             'profile_picture' => $user->profilePicture,
-            'isAdmin' => $user->isAdmin
         ]);
 
         return $this->toEntity($m);
@@ -69,7 +67,6 @@ final class EloquentUserRepository implements UserRepositoryInterface
             id: $m->id,
             name: $m->name,
             email: $m->email,
-            password: $m->password,
             isAdmin: (bool) $m->isAdmin,
             profilePicture: $m->profile_picture,
         );

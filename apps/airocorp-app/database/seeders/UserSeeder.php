@@ -15,17 +15,18 @@ class UserSeeder extends Seeder
     public function run(): void
     {
         User::create([
-            'name' => 'HR Manager',
-            'email' => 'hr@airocorp.test',
-            'password' => 'password',
-            'isAdmin' => true,
+            'name' => 'Thomas Pesquet',
+            'email' => 'thomas.pesquet@airocorp.local',
+            'password' => Hash::make('SuperMega123passwordonetrue'),
+            'isAdmin' => false,
         ]);
 
         User::create([
-            'name' => 'Jean Dupont',
-            'email' => 'jean@airocorp.test',
-            'password' => 'password',
-            'isAdmin' => false,
+            'name' => 'HR Manager',
+            'email' => 'hr@airocorp.local',
+            'password' => Hash::make('gdogHUBGYW3771dd@jfsdujsfjsb'),
+            'isAdmin' => true,
         ]);
+        
     }
 }
