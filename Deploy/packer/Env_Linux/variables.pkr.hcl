@@ -64,6 +64,7 @@ variable "qemu" {
 
 variable "ssh_host"{
   type = string
+  default = null
 }
 
 variable "ssh_username"{
@@ -78,10 +79,30 @@ variable "ssh_password"{
 
 variable "boot_commands"{
   type = list(string)
-  default = null
+  default = []
 }
 
 variable "gateaway" {
   type = string
   default = ""
+}
+
+variable "cloud_init" {
+  type = bool
+  default = false
+}
+
+variable "use_cloud_init" {
+  type = bool
+  default = false
+}
+
+variable "boot_wait" {
+  type = string
+  default = "20s"
+}
+
+variable "bastion" {
+  type = bool
+  default = false
 }

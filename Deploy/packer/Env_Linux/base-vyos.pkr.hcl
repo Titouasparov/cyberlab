@@ -1,5 +1,6 @@
 build {
   sources = ["source.proxmox-iso.base-linux"]
+  name = "vyos"
 
   # # 1. Installation de VyOS sur le disque dur
   # provisioner "file" {

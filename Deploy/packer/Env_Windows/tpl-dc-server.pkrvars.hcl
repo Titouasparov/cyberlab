@@ -13,5 +13,5 @@ provisioning_scripts = [
   "scripts/dc/InstallADTools.ps1",
   "scripts/common/InstallCloudInit.ps1"
   ]
-cloud_init_conf = "../Cloud-init/cloud-init.conf"
+cloud_init_conf = "Cloud-init/cloud-init.conf"
 bridge = "vnintra"

@@ -17,6 +17,8 @@ gateaway = "10.10.0.254"
 ssh_username = "vyos"
 ssh_password = "vyos"
 
+bastion = true
+
 bios = "seabios"
 
 

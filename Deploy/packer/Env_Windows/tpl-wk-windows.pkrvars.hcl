@@ -12,6 +12,6 @@ unattend_files = [
 provisioning_scripts = [
   "scripts/common/InstallCloudInit.ps1"
 ]
-cloud_init_conf = "../Cloud-init/cloud-init.conf"
+cloud_init_conf = "Cloud-init/cloud-init.conf"
 bridge = "vnintra"
 target_storage= "super_data"
