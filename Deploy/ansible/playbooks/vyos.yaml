@@ -1,15 +1,4 @@
 ---
-# - name: "debug"
-#   hosts: vyos
-#   tasks:
-#     - name : "compute varible"
-#       set_fact:
-#         debugvar: "{{ vyos_interfaces_l3 | dict2items | selectattr('value.vifs', 'defined') }}"
-#     - name : "debug"
-#       ansible.builtin.debug:
-#         var: debugvar
-       
-# if using bridges remove the vifs key
 - name: "vyos-deploy"
   hosts: vyos
   roles:

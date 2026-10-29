@@ -25,7 +25,7 @@ locals {
 resource "proxmox_virtual_environment_file" "cloud_init_user_data" {
   content_type = "snippets"
   datastore_id = var.data_store
-  node_name    = var.target_node
+  node_name    = var.node_name
 
   source_raw {
     data = templatefile("${path.module}/templates/master.ps1.tftpl", {
@@ -40,7 +40,7 @@ resource "proxmox_virtual_environment_file" "cloud_init_user_data" {
 
 resource "proxmox_virtual_environment_vm" "windows_vm" {
   name      = var.vm_name
-  node_name = var.target_node
+  node_name = var.node_name
   vm_id     = var.vm_id
 
   # Template to clone
@@ -50,10 +50,14 @@ resource "proxmox_virtual_environment_vm" "windows_vm" {
   }
 
   # Network configuration
-  network_device {
-    bridge = var.network_name
-    model  = "virtio"
-    vlan_id = var.vlan_tag
+  dynamic "network_device" {
+    for_each = var.network_interfaces
+    content {
+      bridge = network_device.value.bridge
+      model  = network_device.value.model
+      vlan_id = network_device.value.vlan_tag
+      mac_address = network_device.value.mac_address
+    }
   }
 
   # Cloud init configuration

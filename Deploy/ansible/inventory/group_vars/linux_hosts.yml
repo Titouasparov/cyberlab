@@ -1,1 +1,3 @@
 ansible_connection: ssh
+ansible_user: ubuntu
+linux_hosts_password: "skK2!@#sdfp1"

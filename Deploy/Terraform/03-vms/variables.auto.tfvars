@@ -1,24 +1,36 @@
-WindowsVMs = {
-  "dc" = {
-    vm_id      = 300
-    vm_name    = "dc-01"
-    ip_address = "192.168.1.191/24"
-    bridge = "vmbr_lab"
-    vlan_tag = 30
-    scripts_to_run     = ["install-python.ps1"]
-    template_id = 200
+# windowsVMs = {
+#   "dc" = {
+#     vm_id          = 300
+#     vm_name        = "dc-01"
+#     template_id    = 200
+#     scripts_to_run = ["install-python.ps1"]
+#     gateway = "10.30.0.1"
+
+#     ip_address = "10.30.0.10/24"
+#     network_interfaces = {
+#       "nic0_lab" = {
+#         bridge     = "vmbrlab"
+#         vlan_tag   = 20
+#       }
+#     }
+#   }
+# }
+
+linuxVMs = {
+  "linux-infra" = {
+    vm_id       = 501
+    vm_name     = "dmz"
+    template_id = 410
+    ip_address = "10.20.0.10/24"
+    gateway = "10.20.0.1"
+    network_interfaces = {
+      "eth1" = {
+        bridge     = "vldmz"
+      }
+    }
+    admin_user     = "ubuntu"
+    admin_password = "ubuntu"
+
+    network_data_path = "cloud-init/dmz/network-data.yaml"
   }
-  # "wks01" = {
-  #   vm_id      = 301
-  #   vm_name    = "WKS01"
-  #   ip_address = "192.168.1.192/24"
-  #   script     = "scripts/wks01-install.ps1"
-  #   template_id = 201
-  # },
-  # "DMZ" = {
-  #   vm_id      = 302
-  #   vm_name    = "DMZ01"
-  #   ip_address = "192.168.1.193/24"
-  #   script     = "scripts/wks01-install.ps1"
-  # }
 }

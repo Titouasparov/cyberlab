@@ -1,4 +1,4 @@
-variable "target_node" {
+variable "node_name" {
   description = "Node name"
   type        = string
   default = "proxmox"
@@ -20,17 +20,26 @@ variable "template_id" {
   type        = number
 }
 
-variable "network_name" {
-  description = "Network interface"
+variable "ip_address" {
+  description = "IP address to assign to the VM"
   type        = string
-  default     = "vmbr_lab"
+  default     = "dhcp"
 }
 
-
-variable "vlan_tag" {
-  description = "vlan tag"
-  type        = number
+variable "gateway" {
+  description = "Gateway for the VM"
+  type        = string
   default     = null
+}
+
+variable "network_interfaces" {
+  type = map(object({
+    bridge      = string
+    vlan_tag    = optional(number)
+    model       = optional(string, "virtio")
+    mac_address = optional(string)
+  }))
+  default = {}
 }
 
 variable "cloud_init_datastore" {
@@ -63,17 +72,6 @@ variable "admin_password" {
   sensitive   = true
 }
 
-variable "ip_address" {
-  description = "Static IP Address"
-  type        = string
-  default     = "dhcp"
-}
-
-variable "gateway" {
-  description = "Default Gateaway"
-  type        = string
-  default     = null
-}
 
 # variable "setup_script" {
 #   description = "setup_script"

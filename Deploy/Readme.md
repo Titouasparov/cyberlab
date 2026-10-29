@@ -2,7 +2,9 @@
 
 
 
+TODO
 
+port forwarding for vpn on proxmox
 ## Prerequisite
 
 Add your ssh key to authorized_keys on the proxmox instance
@@ -41,7 +43,7 @@ packer build -var-file="../common/common.pkrvars.hcl" -var-file="tpl-vyos-server
 ```
 with sops (allows for encrypting secrets and using shared sensitive variables)
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -var-file=/tmp/vars.json -var-file="packer/Env_Linux/tpl-vyos-server.pkvars.hcl" packer/Env_Linux/  && rm /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -var-file=/tmp/vars.json -var-file="packer/Env_Linux/tpl-vyos-server.pkrvars.hcl" -only="vyos-server.proxmox-iso.base-linux" packer/Env_Linux/ && rm /tmp/vars.json
 ```
 
 
@@ -116,8 +118,21 @@ iptables -t nat -A PREROUTING -p udp --dport 4444 -j DNAT --to-destination 10.10
 ```
 # 4 - VMs
 
-## DC
+## Build templates
 
+Run packer for DC:
 ```bash
 packer build  -var-file="..\common\common.pkrvars.hcl" -var-file=".\tpl-dc-server.pkrvars.hcl" .
+```
+
+Packer for ubuntu:
+```bash
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -var-file=/tmp/vars.json -var-file="packer/Env_Linux/tpl-ubuntu-server.pkrvars.hcl" -only="ubuntu-server.proxmox-iso.base-linux" packer/Env_Linux/ && rm /tmp/vars.json
+```
+
+
+## Clone VMs
+
+```bash
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/03-vms apply -var-file=/tmp/vars.json && rm /tmp/vars.json
 ```

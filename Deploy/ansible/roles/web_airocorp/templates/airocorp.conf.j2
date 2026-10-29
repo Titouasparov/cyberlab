@@ -1,0 +1,27 @@
+<VirtualHost *:80>
+    ServerName {{ server_name }}
+    ServerAdmin {{ server_admin }}
+
+    Redirect permanent / https://{{ server_name }}/
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName {{ server_name }}
+    ServerAdmin {{ server_admin }}
+
+    DocumentRoot {{ web_root }}/public
+
+    <Directory {{ web_root }}/public>
+        Options FollowSymLinks
+        AllowOverride All
+        Require all granted
+    </Directory>
+
+    SSLEngine on
+    SSLCertificateFile    {{ ssl_dir }}/fullchain.pem
+    SSLCertificateKeyFile {{ ssl_dir }}/privkey.pem
+    Header always set Strict-Transport-Security "max-age={{ hsts_max_age }}"
+
+    ErrorLog  ${APACHE_LOG_DIR}/{{ app_name }}_error.log
+    CustomLog ${APACHE_LOG_DIR}/{{ app_name }}_access.log combined
+</VirtualHost>

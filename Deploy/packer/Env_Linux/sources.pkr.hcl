@@ -73,13 +73,15 @@ source "proxmox-iso" "base-linux" {
         }
     }
 
+    # communicator used for remote connections (only for build)
     communicator = var.communicator
 
+    # if a jump is needed to reach the VM, use the following settings
     ssh_bastion_host     = var.bastion ? var.proxmox.host     : null
     ssh_bastion_username = var.bastion ? var.proxmox.user     : null
     ssh_bastion_password = var.bastion ? var.proxmox.password : null
 
-    
+    # set up the ssh connection to the VM if needed (only for build)
     ssh_username = var.ssh_username
     ssh_password = var.ssh_password
     ssh_host = var.ssh_host

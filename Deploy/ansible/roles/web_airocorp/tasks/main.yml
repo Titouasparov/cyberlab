@@ -1,0 +1,188 @@
+---
+- name: 1. Install prerequisite packages
+  ansible.builtin.apt:
+    name:
+      - lsb-release
+      - ca-certificates
+      - curl
+      - apt-transport-https
+      - git
+    state: present
+    update_cache: yes
+
+- name: 2. Download Sury PHP GPG release keyring package
+  ansible.builtin.get_url:
+    url: https://packages.sury.org/debsuryorg-archive-keyring.deb
+    dest: /tmp/debsuryorg-archive-keyring.deb
+
+- name: 2b. Install Sury GPG keyring package
+  ansible.builtin.apt:
+    deb: /tmp/debsuryorg-archive-keyring.deb
+
+- name: 3. Add Sury PHP repository
+  ansible.builtin.copy:
+    content: "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ {{ ansible_facts['distribution_release'] }} main\n"
+    dest: /etc/apt/sources.list.d/php.list
+  register: php_repo_added
+
+- name: 3b. Update apt cache after adding PHP repository
+  ansible.builtin.apt:
+    update_cache: yes
+  when: php_repo_added is changed
+
+- name: 4. Install Apache2, MariaDB server, and PHP 8.5 extensions
+  ansible.builtin.apt:
+    name:
+      - apache2
+      - mariadb-server
+      - python3-pymysql
+      - php8.5
+      - php8.5-cli
+      - php8.5-cgi
+      - php8.5-fpm
+      - php8.5-xml
+      - php8.5-mbstring
+      - php8.5-curl
+      - php8.5-zip
+      - php8.5-bcmath
+      - php8.5-mysql
+      - php8.5-gd
+      - libapache2-mod-php8.5
+    state: present
+
+- name: 5. Start and enable Apache and MariaDB services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: started
+    enabled: yes
+  loop:
+    - apache2
+    - mariadb
+
+- name: 6. Create MariaDB database for the application
+  community.mysql.mysql_db:
+    name: "{{ db_name }}"
+    state: present
+    login_unix_socket: /run/mysqld/mysqld.sock
+  become: true
+
+- name: 7. Create MariaDB user
+  community.mysql.mysql_user:
+    name: "{{ db_user }}"
+    password: "{{ db_password }}"
+    priv: "{{ db_name }}.*:ALL"
+    host: localhost
+    state: present
+    login_unix_socket: /run/mysqld/mysqld.sock
+  become: true
+  no_log: true
+
+- name: 8. Install Composer globally
+  ansible.builtin.shell: |
+    php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+    php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+    php -r "unlink('composer-setup.php');"
+  args:
+    creates: /usr/local/bin/composer
+
+- name: 9. Ensure the destination web directory exists
+  ansible.builtin.file:
+    path: /var/www/html/airocorp
+    state: directory
+    mode: '0755'
+
+- name: 10. Copy and extract the Airocorp archive into the web directory
+  ansible.builtin.unarchive:
+    src: ../../../web_apps/airocorp.tar.gz
+    dest: /var/www/html/airocorp
+    creates: /var/www/html/airocorp/composer.json
+
+- name: 11. Fix ownership and permissions for the project directory
+  ansible.builtin.file:
+    path: /var/www/html/airocorp
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: www-data
+    recurse: yes
+    mode: '0770'
+
+- name: 12. Install production Composer dependencies
+  community.general.composer:
+    command: install
+    working_dir: /var/www/html/airocorp
+    no_dev: yes
+    optimize_autoloader: yes
+  environment:
+    COMPOSER_ALLOW_SUPERUSER: "1"
+
+- name: 13. Install Node.js 24 using NVM
+  ansible.builtin.shell: |
+    export NVM_DIR="/root/.nvm"
+    [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+    nvm --version || (curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.8/install.sh | bash)
+    . "$NVM_DIR/nvm.sh"
+    nvm install 24
+    nvm use 24
+  args:
+    executable: /bin/bash
+    creates: /root/.nvm/versions/node
+
+- name: 14. Install Node dependencies and build frontend assets
+  ansible.builtin.shell: |
+    export NVM_DIR="/root/.nvm"
+    [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+    nvm use 24
+    rm -rf node_modules package-lock.json
+    npm install
+    npm run build
+  args:
+    chdir: /var/www/html/airocorp
+    executable: /bin/bash
+
+- name: 15. Create directory for self-signed SSL certificates
+  ansible.builtin.file:
+    path: /etc/apache2/ssl/airocorp
+    state: directory
+    mode: '0755'
+
+- name: 16. Generate self-signed SSL certificate for Apache
+  ansible.builtin.command: >
+    openssl req -x509 -newkey rsa:4096
+    -keyout /etc/apache2/ssl/airocorp/privkey.pem
+    -out /etc/apache2/ssl/airocorp/fullchain.pem
+    -days 365 -nodes
+    -subj "/C=FR/ST=State/L=City/O=Airocorp/CN=airocorp.local"
+  args:
+    creates: /etc/apache2/ssl/airocorp/fullchain.pem
+
+- name: 17b. Deploy Airocorp vhost from template
+  ansible.builtin.template:
+    src: airocorp.conf.j2
+    dest: "/etc/apache2/sites-available/{{ app_name }}.conf"
+    owner: root
+    group: root
+    mode: '0644'
+    validate: null
+  notify: Restart Apache
+
+- name: 17c. Disable default site
+  ansible.builtin.command: a2dissite 000-default
+  args:
+    removes: /etc/apache2/sites-enabled/000-default.conf
+  notify: Restart Apache
+
+- name: 17d. Enable Airocorp site
+  ansible.builtin.command: "a2ensite {{ app_name }}"
+  args:
+    creates: "/etc/apache2/sites-enabled/{{ app_name }}.conf"
+  notify: Restart Apache
+
+- name: 18. Create Laravel storage symbolic link
+  ansible.builtin.command: php artisan storage:link
+  args:
+    chdir: /var/www/html/airocorp
+    creates: /var/www/html/airocorp/public/storage
+
+- name: 19. Run database migrations and seeders
+  ansible.builtin.command: php artisan migrate:fresh --seed --force
+  args:
+    chdir: /var/www/html/airocorp

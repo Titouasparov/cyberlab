@@ -1,0 +1,6 @@
+---
+- name: Deploy airocorp web server
+  hosts: web_servers
+  become: true
+  roles:
+    - role: web_airocorp

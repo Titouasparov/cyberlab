@@ -18,17 +18,6 @@ provider "proxmox" {
 }
 
 
-resource "proxmox_virtual_environment_file" "vyos_user_data" {
-  content_type = "snippets"
-  datastore_id = "local"
-  node_name    = var.proxmox.node_name
-
-  source_file {
-    path = "./cloud-init/cloud-init.yaml"
-    file_name = "vyos-router-config.yaml"
-  }
-}
-
 
 module "vyos_router" {
   source      = "../modules/linux_instance"
@@ -40,12 +29,15 @@ module "vyos_router" {
   memory      = 2048
   vm_id = 500
 
+  user_data_path = "./cloud-init/cloud-init.yaml"
+  
+
   qemu_agent = false
 
-  network_interfaces = [
-    { bridge = "vmbrlab" }#, {bridge = "vndmz"}, {bridge = "vnintra"}
-  ]
+  network_interfaces = {
+    "eth0" = {
+      bridge = "vmbrlab"
+    }
+  }
 
-  # no credentials (does not work with vyos it has to be changed in packer or ansible)
-  user_data_file_id = proxmox_virtual_environment_file.vyos_user_data.id
 }

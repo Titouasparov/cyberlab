@@ -121,7 +121,7 @@
                 jump_target: MANAGEMENT-TO-ANY
                 source:
                   group:
-                    network_group: "vpn-dmz"
+                    network_group: "vpn-management"
                 description: "Jump to management rules for valid VPN subnet"
 
           - name: VPN-TO-DMZ
