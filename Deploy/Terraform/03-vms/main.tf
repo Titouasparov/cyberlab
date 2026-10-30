@@ -43,6 +43,7 @@ module "windows_vm" {
   vm_id              = each.value.vm_id
   vm_name            = each.value.vm_name
   template_id        = each.value.template_id
+  data_store         = each.value.data_store
 
   # Scripts to run
   scripts_to_run     = each.value.scripts_to_run
@@ -54,10 +55,10 @@ module "windows_vm" {
 
   # Proxmox configuration
   node_name            = var.proxmox.node_name
-  data_store           = each.value.data_store
+  snippets_datastore   = each.value.snippets_datastore
 
   # Cloud init configuration
-  cloud_init_datastore = each.value.data_store
+  cloud_init_datastore = each.value.cloud_init_datastore
   admin_username       = each.value.admin_username # cloud-init admin username
   admin_password       = each.value.admin_password # cloud-init admin password
 }

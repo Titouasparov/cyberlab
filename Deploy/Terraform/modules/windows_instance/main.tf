@@ -24,7 +24,7 @@ locals {
 
 resource "proxmox_virtual_environment_file" "cloud_init_user_data" {
   content_type = "snippets"
-  datastore_id = var.data_store
+  datastore_id = var.snippets_datastore
   node_name    = var.node_name
 
   source_raw {
@@ -48,6 +48,8 @@ resource "proxmox_virtual_environment_vm" "windows_vm" {
     vm_id = var.template_id
     full = false
   }
+
+
 
   # Network configuration
   dynamic "network_device" {

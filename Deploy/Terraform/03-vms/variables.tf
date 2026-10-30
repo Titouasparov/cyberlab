@@ -34,13 +34,19 @@ variable "windowsVMs" {
     ip_address      = optional(string, "dhcp")
     gateway         = optional(string)
     data_store      = optional(string, "super_data")
+    snippets_datastore   = optional(string, "local")
+    cloud_init_datastore = optional(string, "local-lvm")
     network_interfaces = map(object({
       bridge      = string
       vlan_tag    = optional(number)
       model       = optional(string, "virtio")
       firewall    = optional(bool, false)
       mac_address = optional(string)
-    }))
+    })),
+
+    # cloud init
+    admin_username       = optional(string,"labadmin")
+    admin_password       = optional(string,"P@ssw0rd123")
   }))
   default = {}
 }

@@ -100,21 +100,10 @@
 
           - name: MANAGEMENT-TO-ANY
             default_action: accept
-
-          - name: ISOLATION_DMZ
-            default_action: return
-            rules:
-              - number: 5
-                action: accept
-                source:
-                  group:
-                    network_group: "LAB_INSTALLERS"
-              - number: 10
-                action: drop
-                description: "Block DMZ"
           
           - name: VPN-TO-MANAGEMENT
-            default_action: drop
+            default_jump_target: ANY-TO-MANAGEMENT
+            default_action: jump
             rules:
               - number: 5
                 action: jump
@@ -157,6 +146,16 @@
                   group:
                     network_group: "vpn-management"
                 description: "Jump from management to dmz"
+          - name: VPN-MANAGEMENT-SUBNET-TO-VPN
+            default_action: drop
+            rules:
+              - number: 5
+                action: jump
+                jump_target: MANAGEMENT-TO-ANY
+                source:
+                  group:
+                    network_group: "vpn-management"
+                description: "Allow from vpn management to all vpn subnets"
 
           
 
@@ -177,5 +176,8 @@
       # Trafic -> Management
       - set firewall zone management from intra firewall name "ANY-TO-MANAGEMENT"
       - set firewall zone management from dmz firewall name "ANY-TO-MANAGEMENT"
-      - set firewall zone vpn from vpn firewall name "VPN-TO-MANAGEMENT"
+      - set firewall zone management from vpn firewall name "VPN-TO-MANAGEMENT"
+
+      # Trafic -> VPN
+      - set firewall zone vpn intra-zone-filtering firewall name "VPN-MANAGEMENT-SUBNET-TO-VPN"
     save: true

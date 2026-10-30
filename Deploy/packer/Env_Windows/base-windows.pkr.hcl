@@ -12,14 +12,16 @@ build {
   # }
 
   provisioner "powershell" {
-    scripts = var.provisioning_scripts
+    scripts = local.provisioning_scripts_abs
   }
 
+# Copy the cloud-init configuration file to the appropriate location for Cloudbase-Init (defines how cloud init should behave on the Windows VM)
   provisioner "file" {
-    source= var.cloud_init_conf
+    source= local.cloud_init_conf_abs
     destination="C:\\Program Files\\Cloudbase Solutions\\Cloudbase-Init\\conf\\cloudbase-init.conf"
   } 
 
+# sysprep the machine to prepare it for templating (ie removing the SID and other unique identifiers)
   provisioner "powershell" {
     inline = [
       "$proc = Start-Process -FilePath 'C:\\Windows\\System32\\Sysprep\\sysprep.exe' -ArgumentList '/generalize /oobe /mode:vm /quit /quiet /unattend:C:\\sysprep-unattend.xml' -Wait -PassThru",

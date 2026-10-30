@@ -58,6 +58,9 @@
       # DHCP ranges
       - set service dhcp-server shared-network-name {{ dhcp_server.name }} subnet {{ dhcp_server.subnet }} range {{ dhcp_server.dhcp.range_id }} start {{ dhcp_server.dhcp.dhcp_start }}
       - set service dhcp-server shared-network-name {{ dhcp_server.name }} subnet {{ dhcp_server.subnet }} range {{ dhcp_server.dhcp.range_id }} stop {{ dhcp_server.dhcp.dhcp_stop }}
+
+      # DNS servers
+      - set service dhcp-server shared-network-name {{ dhcp_server.name }} option name-server {{ dhcp_server.dns | default('1.1.1.1') }}
   loop: "{{ dhcp_servers }}"
   when: 
     - dhcp_servers is defined

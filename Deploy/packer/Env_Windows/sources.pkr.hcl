@@ -1,11 +1,18 @@
+  # Convert paths to absolute paths for Packer to find the files
+  locals {
+    unattend_files_abs       = [for f in var.unattend_files : "${path.root}/${f}"]
+    provisioning_scripts_abs = [for f in var.provisioning_scripts : "${path.root}/${f}"]
+    cloud_init_conf_abs      = "${path.root}/${var.cloud_init_conf}"
+  }
+  
 source "proxmox-iso" "base-windows" {
   template_name  = var.template_name
   vm_id = var.vm_id
   
   #Proxmox connexion
   proxmox_url              = var.proxmox.api_url
-  username                 = var.proxmox.api_token_id
-  token                    = var.proxmox.api_token
+  username                 = var.proxmox.token_id
+  token                    = var.proxmox.token
   node                     = var.proxmox.node_name
   insecure_skip_tls_verify = true
 
@@ -58,7 +65,7 @@ source "proxmox-iso" "base-windows" {
     cd_label         = "UNATTEND"
     iso_storage_pool = "local"
     unmount          = true
-    cd_files = var.unattend_files
+    cd_files = local.unattend_files_abs
   }
 
   # Virtio

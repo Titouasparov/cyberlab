@@ -13,5 +13,5 @@ provisioning_scripts = [
   "scripts/common/InstallCloudInit.ps1"
 ]
 cloud_init_conf = "Cloud-init/cloud-init.conf"
-bridge = "vnintra"
+bridge = "vlintra"
 target_storage= "super_data"

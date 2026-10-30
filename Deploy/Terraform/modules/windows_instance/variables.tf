@@ -54,6 +54,12 @@ variable "data_store" {
   default     = "local"
 }
 
+variable "snippets_datastore" {
+  description = "Snippets datastore"
+  type        = string
+  default     = "local"
+}
+
 variable "user_data_file_id" {
   description = "user-data file id"
   type        = string
