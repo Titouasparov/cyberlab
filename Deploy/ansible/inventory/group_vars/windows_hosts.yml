@@ -1,0 +1,8 @@
+ansible_connection: winrm
+ansible_winrm_scheme: http
+ansible_port: 5985
+ansible_winrm_transport: ntlm
+
+ansible_user: Admin
+ansible_password: "P@ssw0rd123"
+ansible_winrm_server_cert_validation: ignore

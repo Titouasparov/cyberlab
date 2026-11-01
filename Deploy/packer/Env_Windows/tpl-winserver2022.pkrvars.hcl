@@ -1,11 +1,11 @@
-template_name = "tpl-win2022-dc"
+template_name = "tpl-win2022-server"
 vm_id = 200
 admin_password           = "Cy83rc0rp!hsqwQ"
 os_iso_file = "local:iso/SERVER_EVAL_x64FRE_en-us.iso"
 cores         = 2
 memory        = 4096
 unattend_files = [
-  "unattend/dc/autounattend.xml",
+  "unattend/server/autounattend.xml",
   "scripts/common/winsetup.ps1",
   "unattend/sysprep-unattend.xml"
 ]
@@ -14,4 +14,5 @@ provisioning_scripts = [
   "scripts/common/InstallCloudInit.ps1"
   ]
 cloud_init_conf = "Cloud-init/cloud-init.conf"
-bridge = "vnintra"
+bridge = "vlintra"
+target_storage= "super_data"

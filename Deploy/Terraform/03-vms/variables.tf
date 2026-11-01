@@ -45,7 +45,7 @@ variable "windowsVMs" {
     })),
 
     # cloud init
-    admin_username       = optional(string,"labadmin")
+    admin_username       = optional(string,"Admin")
     admin_password       = optional(string,"P@ssw0rd123")
   }))
   default = {}

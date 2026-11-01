@@ -1,6 +1,6 @@
 ---
 - name: DC deploy
-  hosts: domain_controller
+  hosts: domain_controllers
 
   tasks:
 

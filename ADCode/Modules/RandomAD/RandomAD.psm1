@@ -181,14 +181,21 @@ function GenAD {
         [String]$FromJson,
 
         [switch]$SchemaOnly,
+        [String]$DomainName = "cyberlab.local",
         [int]$userNumber = 150
     )
 
+    # Set the global domain variable if set
+    if ($DomainName) {
+        $Global:Domain = $DomainName
+    }
+
+    # if a json data file is provided, use it to generate the schema, otherwise generate random data
     if ($PSCmdlet.ParameterSetName -eq 'Json') {
         $data = Get-Content -Path $FromJson -Raw | ConvertFrom-Json
     }
-    else {
-        foreach ($f in $groupFile, $passFile, $OUFile) {
+    else { # else we generate random data
+        foreach ($f in $groupFile, $passFile, $OUFile) { # Check if the files exist if they are provided
             if ($f -and (-not (Test-Path -Path $f -PathType Leaf))) {
                 Write-Error "File not found: $f"
                 return
@@ -197,15 +204,16 @@ function GenAD {
 
         $groupList = Get-Content -Path $groupFile
         $OUList    = Get-Content -Path $OUFile
-        $data = GenRandomADSchema -groupList $groupList -OUList $OUList -passFile $passFile -userNumber $userNumber
+        $data = GenRandomADSchema -groupList $groupList -OUList $OUList -passFile $passFile -userNumber $userNumber # Generate random data
     }
 
     if ($SchemaOnly) {
         return
     }
 
-    Set-WeakPasswordPolicy -MinPasswordLength 1 -DisableComplexity -DisableLockout
+    Set-WeakPasswordPolicy -MinPasswordLength 1 -DisableComplexity -DisableLockout # Set weak password policy to allow for simple passwords
 
+    # Create users, groups and OUs objects 
     $users = $data.Users.ForEach({
         $first, $last = splitFullName $_.name
         $password = ConvertTo-SecureString $_.password -AsPlainText -Force
