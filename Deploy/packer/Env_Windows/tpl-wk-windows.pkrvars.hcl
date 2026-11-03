@@ -1,5 +1,6 @@
 template_name = "wk-win"
 vm_id = 201
+target_provider = "proxmox"
 admin_password           = "Cy83rc0rp!hsqwQ"
 os_iso_file = "local:iso/Win10-entreprise.iso"
 cores         = 2

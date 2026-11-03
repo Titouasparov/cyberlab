@@ -1,5 +1,6 @@
 template_name = "tpl-win2022-server"
 vm_id = 200
+target_provider = "proxmox"
 admin_password           = "Cy83rc0rp!hsqwQ"
 os_iso_file = "local:iso/SERVER_EVAL_x64FRE_en-us.iso"
 cores         = 2

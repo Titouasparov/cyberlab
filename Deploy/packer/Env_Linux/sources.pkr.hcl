@@ -1,3 +1,14 @@
+locals {
+  disk_size_mb = tonumber(trimsuffix(var.disk_size, "G")) * 1024
+
+  boot_command = [
+    for cmd in var.boot_commands : replace(
+      replace(cmd, "__IP_INSTALL__", var.ssh_host != null ? var.ssh_host : ""),
+      "__GATEWAY__", var.gateaway != null ? var.gateaway : ""
+    )
+  ]
+}
+
 source "proxmox-iso" "base-linux" {
     # Connection to host
     proxmox_url              = var.proxmox.api_url
@@ -88,10 +99,52 @@ source "proxmox-iso" "base-linux" {
     ssh_timeout  = "20m"
 
     boot_wait    = var.boot_wait
-    boot_command = [
-    for cmd in var.boot_commands : replace(
-        replace(cmd, "__IP_INSTALL__", var.ssh_host != null ? var.ssh_host : ""),
-        "__GATEWAY__", var.gateaway != null ? var.gateaway : ""
-        )
-    ]
+    boot_command = local.boot_command
+}
+
+
+
+source "vmware-iso" "base-linux" {
+  vm_name          = var.template_name
+  output_directory = "${path.root}/output/${var.template_name}"
+  headless         = false
+
+  # ISO
+  iso_url      = var.os_iso_file
+  iso_checksum = "none"
+
+  # Specs
+  guest_os_type     = "debian12-64"
+  version           = 17  
+  cpus              = var.cores
+  memory            = var.memory
+  disk_size         = local.disk_size_mb
+  disk_adapter_type = "scsi"
+  firmware          = var.bios == "ovmf" ? "efi" : "bios"
+
+  # Network
+  network                        = values(var.network_adapters)[0].bridge
+  network_adapter_type           = "vmxnet3"
+  vmx_remove_ethernet_interfaces = true
+
+  # Cloud-init
+  cd_label = var.use_cloud_init ? "cidata" : null
+  cd_files = var.use_cloud_init ? [
+    "${path.root}/Cloud-init/user-data",
+    "${path.root}/Cloud-init/meta-data",
+  ] : null
+
+  # Communicator (build uniquement)
+  communicator = var.communicator
+  ssh_username = var.ssh_username
+  ssh_password = var.ssh_password
+  ssh_host     = var.ssh_host
+  ssh_timeout  = "20m"
+
+  # Arrêt assuré par le poweroff du boot_command (communicator = "none")
+  shutdown_timeout = "5m"
+
+  # Boot
+  boot_wait    = var.boot_wait
+  boot_command = local.boot_command
 }

@@ -1,3 +1,4 @@
+# Proxmox provider
 variable "proxmox" {
   type = object({
     api_url       = string
@@ -10,10 +11,10 @@ variable "proxmox" {
   })
 } 
 
-variable "target_storage"  {type = string}
 
-variable "template_name" {type = string}
+variable "target_storage"  {type = string}
 variable "vm_id" {type = number}
+variable os_iso_file { type = string }
 
 variable "network_adapters" {
   type = map(object({
@@ -35,6 +36,8 @@ variable "bios" {
   default = "ovmf"
 }
 
+# OS and hardware specs
+
 variable "cores"{
   type = number
   default = 2
@@ -47,11 +50,13 @@ variable "disk_size"{
   type = string
   default = "20G"
 }
-variable "os_iso_file" { type = string }
 variable "provisioning_scripts" { 
   type = list(string) 
   default=null
 }
+
+variable "template_name" {type = string}
+
 
 variable "communicator"{
   type = string
@@ -106,3 +111,15 @@ variable "bastion" {
   type = bool
   default = false
 }
+
+variable "target_provider" {
+  type    = string
+}
+
+# Vmware provider
+variable "iso_url"       { type = string, default = null }
+variable "iso_checksum"  { type = string, default = "none" }
+variable "guest_os_type" { type = string, default = "debian12-64" }
+variable "hw_version"    { type = number, default = 17 }
+variable "build_network" { type = string, default = "nat" }
+variable "headless"      { type = bool,   default = false }

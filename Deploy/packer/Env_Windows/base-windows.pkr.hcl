@@ -1,5 +1,5 @@
 build {
-  sources = ["source.proxmox-iso.base-windows"]
+  sources = var.target_provider == "proxmox" ? ["source.proxmox-iso.base-windows"] : ["source.vmware-iso.base-windows"]
 
   # Install updates
   # provisioner "windows-update" {
