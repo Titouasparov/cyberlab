@@ -6,3 +6,4 @@ network_adapters = {
 }
 
 communicator = "none"
+headless = true

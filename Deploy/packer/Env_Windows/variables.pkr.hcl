@@ -53,6 +53,3 @@ variable "vlan_tag" {
   default = null
 }
 
-variable "target_provider" {
-  type    = string
-}
