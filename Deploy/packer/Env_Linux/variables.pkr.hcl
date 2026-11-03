@@ -1,20 +1,36 @@
 # Proxmox provider
 variable "proxmox" {
   type = object({
-    api_url       = string
-    token_id      = string
-    token         = string
-    node_name     = string
-    user          = optional(string)
-    host          = optional(string)
-    password      = optional(string)
+    api_url   = string
+    token_id  = string
+    token     = string
+    node_name = string
+    user      = optional(string)
+    host      = optional(string)
+    password  = optional(string)
   })
-} 
+  default = {
+    api_url   = ""
+    token_id  = ""
+    token     = ""
+    node_name = ""
+  }
+}
 
 
-variable "target_storage"  {type = string}
-variable "vm_id" {type = number}
-variable os_iso_file { type = string }
+variable "target_storage" {
+  type    = string
+  default = null
+}
+
+variable "vm_id" {
+  type    = number
+  default = null
+}
+
+variable "os_iso_file" {
+  type = string
+}
 
 variable "network_adapters" {
   type = map(object({
@@ -92,10 +108,7 @@ variable "gateaway" {
   default = ""
 }
 
-variable "cloud_init" {
-  type = bool
-  default = false
-}
+
 
 variable "use_cloud_init" {
   type = bool
@@ -112,14 +125,32 @@ variable "bastion" {
   default = false
 }
 
-variable "target_provider" {
+# Vmware provider
+variable "guest_os_type" {
   type    = string
+  default = "debian12-64"
 }
 
-# Vmware provider
-variable "iso_url"       { type = string, default = null }
-variable "iso_checksum"  { type = string, default = "none" }
-variable "guest_os_type" { type = string, default = "debian12-64" }
-variable "hw_version"    { type = number, default = 17 }
-variable "build_network" { type = string, default = "nat" }
-variable "headless"      { type = bool,   default = false }
+variable "hw_version" {
+  type    = number
+  default = 19
+}
+
+variable "headless" {
+  type    = bool
+  default = false
+}
+
+
+variable "static_prefix" { 
+  type = number
+  default = 24
+}
+variable "static_gateway" {
+  type = string
+  default = null  # ex: "192.168.5.2" (la passerelle NAT de vmnet8)
+}
+variable "static_dns" {
+  type = list(string)
+  default = ["1.1.1.1"]
+}

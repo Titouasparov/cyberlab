@@ -1,5 +1,9 @@
 build {
-  sources = var.target_provider 
+  # List of sources to build the image for, if only one provider is used, use the -only flag 
+  sources = [
+    "source.vmware-iso.base-linux",
+    "source.proxmox-iso.base-linux"
+  ]
   name = "vyos"
 
   # # 1. Installation de VyOS sur le disque dur

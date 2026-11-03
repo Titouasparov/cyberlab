@@ -1,6 +1,9 @@
 build {
-name = "ubuntu-server"
-  sources = var.target_provider ? var.target_provider 
+name = "ubuntu"
+  sources = [
+    "source.vmware-iso.base-linux",
+    "source.proxmox-iso.base-linux"
+  ]
 
   provisioner "shell" {
     inline = [

@@ -8,7 +8,12 @@ network_adapters = {
   "eth1" = { bridge = "vmbrlan", model = "virtio"}
 }
 
+# if none = no ssh
+communicator = "none"
 
+# If ssh is needed (set communicator):
+ssh_host = "10.10.0.1"
+gateaway = "10.10.0.254"
 
 bastion = true
 

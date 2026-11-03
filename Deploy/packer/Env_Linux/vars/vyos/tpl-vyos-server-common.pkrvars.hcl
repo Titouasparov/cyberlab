@@ -1,11 +1,6 @@
 template_name  = "template-vyos-router"
 bios = "seabios"
-# if none = no ssh
-communicator = "none"
 
-# If ssh is needed (set communicator):
-ssh_host = "10.10.0.1"
-gateaway = "10.10.0.254"
 
 ssh_username = "vyos"
 ssh_password = "vyos"

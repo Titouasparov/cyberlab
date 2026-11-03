@@ -15,10 +15,27 @@ autoinstall:
   ssh:
     install-server: true
     allow-pw: true
+  network:
+    version: 2
+    ethernets:
+      nic:
+        match:
+          name: "en*"
+%{ if static_ip != null ~}
+        dhcp4: false
+        addresses: ["${static_ip}/${static_prefix}"]
+        routes:
+          - to: default
+            via: ${static_gateway}
+        nameservers:
+          addresses: [${join(", ", static_dns)}]
+%{ else ~}
+        dhcp4: true
+%{ endif ~}
   late-commands:
     # allow passwordless sudo for the ubuntu user
     - echo 'ubuntu ALL=(ALL) NOPASSWD:ALL' > /target/etc/sudoers.d/ubuntu
     - chmod 440 /target/etc/sudoers.d/ubuntu
     - curtin in-target --target=/target -- apt-get update
-    - curtin in-target --target=/target -- apt-get install -y qemu-guest-agent
-    - curtin in-target --target=/target -- systemctl enable qemu-guest-agent
+    - curtin in-target --target=/target -- apt-get install -y qemu-guest-agent open-vm-tools
+    - curtin in-target --target=/target -- systemctl enable qemu-guest-agent open-vm-tools

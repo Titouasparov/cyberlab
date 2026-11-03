@@ -1,5 +1,5 @@
 locals {
-  disk_size_mb = tonumber(trimsuffix(var.disk_size, "G")) * 1024
+  disk_size_mb = parseint(trimsuffix(var.disk_size, "G"), 10) * 1024
 
   boot_command = [
     for cmd in var.boot_commands : replace(
@@ -7,6 +7,23 @@ locals {
       "__GATEWAY__", var.gateaway != null ? var.gateaway : ""
     )
   ]
+
+
+  # user data for cloud init
+  user_data_vmware = templatefile(abspath("${path.root}/Cloud-init/user-data.pkrtpl.hcl"), {
+    static_ip      = var.ssh_host # null = dhcp for packer provisionning
+    static_prefix  = 24
+    static_gateway = var.static_gateway
+    static_dns     = ["1.1.1.1"]
+  })
+
+  user_data_proxmox = templatefile(abspath("${path.root}/Cloud-init/user-data.pkrtpl.hcl"), {
+    static_ip      = null
+    static_prefix  = 24
+    static_gateway = null
+    static_dns     = []
+  })
+
 }
 
 source "proxmox-iso" "base-linux" {
@@ -30,7 +47,7 @@ source "proxmox-iso" "base-linux" {
     qemu_agent = var.qemu
 
     # cloud init
-    cloud_init = var.cloud_init
+    cloud_init = var.use_cloud_init
     cloud_init_storage_pool = var.target_storage
 
     # Disks
@@ -74,11 +91,11 @@ source "proxmox-iso" "base-linux" {
     dynamic "additional_iso_files" {
         for_each = var.use_cloud_init ? [1] : []
         content {
-            cd_label     = "cidata"
-            cd_files = [
-                "${path.root}/Cloud-init/user-data",
-                "${path.root}/Cloud-init/meta-data",
-            ]
+              cd_label = "cidata"
+              cd_content = {
+                  "user-data" = local.user_data_proxmox
+                  "meta-data" = file(abspath("${path.root}/Cloud-init/meta-data"))
+              }
             iso_storage_pool = "local"
             unmount      = true
         }
@@ -107,15 +124,16 @@ source "proxmox-iso" "base-linux" {
 source "vmware-iso" "base-linux" {
   vm_name          = var.template_name
   output_directory = "${path.root}/output/${var.template_name}"
-  headless         = false
+  headless         = var.headless
+  format = "ova" 
 
   # ISO
   iso_url      = var.os_iso_file
   iso_checksum = "none"
 
   # Specs
-  guest_os_type     = "debian12-64"
-  version           = 17  
+  guest_os_type     = var.guest_os_type
+  version           = var.hw_version  
   cpus              = var.cores
   memory            = var.memory
   disk_size         = local.disk_size_mb
@@ -129,10 +147,10 @@ source "vmware-iso" "base-linux" {
 
   # Cloud-init
   cd_label = var.use_cloud_init ? "cidata" : null
-  cd_files = var.use_cloud_init ? [
-    "${path.root}/Cloud-init/user-data",
-    "${path.root}/Cloud-init/meta-data",
-  ] : null
+  cd_content = var.use_cloud_init ? {
+    "user-data" = local.user_data_vmware
+    "meta-data" = file(abspath("${path.root}/Cloud-init/meta-data"))
+  } : null
 
   # Communicator (build uniquement)
   communicator = var.communicator
@@ -147,4 +165,7 @@ source "vmware-iso" "base-linux" {
   # Boot
   boot_wait    = var.boot_wait
   boot_command = local.boot_command
+
+  # shutdown
+  shutdown_command = "echo 'packer' | sudo -S shutdown -P now"
 }
