@@ -1,0 +1,16 @@
+#cloud-config
+hostname: ${hostname}
+ssh_pwauth: true
+users:
+  - name: ${admin_user}
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: false
+    ssh_authorized_keys: ${jsonencode(ssh_keys)}
+chpasswd:
+  expire: false
+  users:
+    - name: ${admin_user}
+      password: ${jsonencode(admin_password)}
+      type: text

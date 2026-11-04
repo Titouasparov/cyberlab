@@ -1,5 +1,9 @@
 build {
-  sources = var.target_provider == "proxmox" ? ["source.proxmox-iso.base-windows"] : ["source.vmware-iso.base-windows"]
+  name = "windows"
+  sources = [
+    "source.proxmox-iso.base-windows",
+    "source.vmware-iso.base-windows",
+  ]
 
   # Install updates
   # provisioner "windows-update" {
@@ -11,18 +15,21 @@ build {
   #   update_limit = 25
   # }
 
+  # provider_scripts (VMware Tools...) puis provisioning_scripts (communs)
   provisioner "powershell" {
     scripts = local.provisioning_scripts_abs
   }
 
-# Copy the cloud-init configuration file to the appropriate location for Cloudbase-Init (defines how cloud init should behave on the Windows VM)
+  # Copy the cloud-init configuration file to the appropriate location for Cloudbase-Init (defines how cloud init should behave on the Windows VM)
   provisioner "file" {
-    source= local.cloud_init_conf_abs
-    destination="C:\\Program Files\\Cloudbase Solutions\\Cloudbase-Init\\conf\\cloudbase-init.conf"
-  } 
+    source      = local.cloud_init_conf_abs
+    destination = "C:\\Program Files\\Cloudbase Solutions\\Cloudbase-Init\\conf\\cloudbase-init.conf"
+  }
 
-# sysprep the machine to prepare it for templating (ie removing the SID and other unique identifiers)
+  # sysprep the machine to prepare it for templating (ie removing the SID and other unique identifiers)
+  # Proxmox : sysprep here then packer will stop and convert to template
   provisioner "powershell" {
+    only = ["proxmox-iso.base-windows"]
     inline = [
       "$proc = Start-Process -FilePath 'C:\\Windows\\System32\\Sysprep\\sysprep.exe' -ArgumentList '/generalize /oobe /mode:vm /quit /quiet /unattend:C:\\sysprep-unattend.xml' -Wait -PassThru",
       "if ($proc.ExitCode -ne 0) { Write-Error 'Sysprep a echoue !'; exit $proc.ExitCode }",

@@ -1,0 +1,44 @@
+{# Border: one zone per group (its transit VIF), plus wan and vpn. No rule between two zones = dropped, so a group never reaches another one. #}
+set firewall global-options state-policy established action accept
+set firewall global-options state-policy related action accept
+
+set firewall group network-group PRIVATE description 'Private ranges, the lab only gets the internet'
+set firewall group network-group PRIVATE network 10.0.0.0/8
+set firewall group network-group PRIVATE network 172.16.0.0/12
+set firewall group network-group PRIVATE network 192.168.0.0/16
+set firewall group network-group VPN_ADMIN description 'Lab administrators'
+set firewall group network-group VPN_ADMIN network {{ vyos_firewall_vpn_admin_subnet }}
+{% for group in vyos_firewall_groups %}
+set firewall group network-group VPN_{{ group.name | upper }} description 'Students of group {{ group.name }}'
+set firewall group network-group VPN_{{ group.name | upper }} network {{ group.vpn_subnet }}
+{% endfor %}
+
+set firewall ipv4 name LAB-TO-WAN default-action accept
+set firewall ipv4 name LAB-TO-WAN rule 5 action drop
+set firewall ipv4 name LAB-TO-WAN rule 5 description 'No access to the local networks of the host'
+set firewall ipv4 name LAB-TO-WAN rule 5 destination group network-group PRIVATE
+set firewall ipv4 name VPN-TO-VPN default-action drop
+set firewall ipv4 name VPN-TO-VPN rule 5 action accept
+set firewall ipv4 name VPN-TO-VPN rule 5 description 'Students cannot reach each other'
+set firewall ipv4 name VPN-TO-VPN rule 5 source group network-group VPN_ADMIN
+{% for group in vyos_firewall_groups %}
+set firewall ipv4 name VPN-TO-{{ group.name | upper }} default-action drop
+set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 5 action accept
+set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 5 description 'Students of this group'
+set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 5 source group network-group VPN_{{ group.name | upper }}
+set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 10 action accept
+set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 10 description 'Administrators'
+set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 10 source group network-group VPN_ADMIN
+{% endfor %}
+
+set firewall zone wan description 'Host network and internet'
+set firewall zone wan member interface {{ vyos_firewall_wan_interface }}
+set firewall zone vpn description 'Students and administrators'
+set firewall zone vpn member interface {{ vyos_firewall_vpn_interface }}
+set firewall zone vpn intra-zone-filtering firewall name VPN-TO-VPN
+{% for group in vyos_firewall_groups %}
+set firewall zone {{ group.name }} description 'Transit of group {{ group.name }}'
+set firewall zone {{ group.name }} member interface {{ group.interface }}
+set firewall zone {{ group.name }} from vpn firewall name VPN-TO-{{ group.name | upper }}
+set firewall zone wan from {{ group.name }} firewall name LAB-TO-WAN
+{% endfor %}

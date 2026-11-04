@@ -2,12 +2,16 @@
 - name: Join Windows machines to the Active Directory domain
   hosts: cyberlab_domain_members
 
+  vars:
+    lab_group: "{{ group_names | select('match', '^group_') | first }}"
+    lab_dc: "{{ groups['domain_controllers'] | intersect(groups[lab_group]) | first }}"
+
   tasks:
     - name: Configure dns 
       ansible.windows.win_dns_client:
         adapter_names: "*"
         dns_servers:
-          - "{{ hostvars['dc01.cyberlab.local']['ansible_host'] }}"
+          - "{{ hostvars[lab_dc]['ansible_host'] }}"
     - name: Join the Active Directory domain
       microsoft.ad.membership:
         dns_domain_name: "{{ domain_name }}"

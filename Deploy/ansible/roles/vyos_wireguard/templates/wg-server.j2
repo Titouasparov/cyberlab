@@ -1,0 +1,15 @@
+{% set prefix = 'interfaces wireguard ' ~ item.interface %}
+{% set wanted = item.peer | map(attribute='id') | list %}
+{% set found = wireguard_current.results[wireguard_index].stdout[0] | regex_findall(' peer ([^ ]+) ') | map('replace', "'", '') | unique | list %}
+{% for peer in found | difference(wanted) %}
+delete {{ prefix }} peer {{ peer }}
+{% endfor %}
+set {{ prefix }} address '{{ item.address }}'
+set {{ prefix }} port '{{ item.port | default(wireguard_port) }}'
+set {{ prefix }} private-key '{{ item.private_key }}'
+set {{ prefix }} description '{{ item.description | default('') }}'
+{% for peer in item.peer %}
+set {{ prefix }} peer {{ peer.id }} description '{{ peer.description }}'
+set {{ prefix }} peer {{ peer.id }} public-key '{{ peer.pubkey }}'
+set {{ prefix }} peer {{ peer.id }} allowed-ips '{{ peer.allowed_ip }}'
+{% endfor %}

@@ -1,4 +1,4 @@
-vm_id = 401
+vm_id = 410
 
 os_iso_file    = "local:iso/ubuntu-26.04.1-live-server-amd64.iso"
 target_storage = "super_data"

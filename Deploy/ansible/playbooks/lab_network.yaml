@@ -1,0 +1,26 @@
+---
+# The border comes first: the routers are only reachable through its transit VIFs
+- name: "Lab border"
+  hosts: lab_border
+  roles:
+    - role: vyos_base
+    - role: vyos_wireguard
+      vars:
+        wireguard_configure: "server"
+    - role: vyos_firewall
+
+  post_tasks:
+    - name: Save the configuration
+      vyos.vyos.vyos_config:
+        save: true
+
+- name: "Lab routers"
+  hosts: lab_routers
+  roles:
+    - role: vyos_base
+    - role: vyos_firewall
+
+  post_tasks:
+    - name: Save the configuration
+      vyos.vyos.vyos_config:
+        save: true

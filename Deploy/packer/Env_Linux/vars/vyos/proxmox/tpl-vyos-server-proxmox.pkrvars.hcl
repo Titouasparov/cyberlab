@@ -5,7 +5,7 @@ target_storage = "super_data"
 target_provider = "proxmox"
 
 network_adapters = {
-  "eth1" = { bridge = "vmbrlan", model = "virtio"}
+  "eth1" = { bridge = "vmbr0", model = "virtio"}
 }
 
 # if none = no ssh

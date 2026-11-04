@@ -1,0 +1,2 @@
+mssql_service_account: sql_svc
+mssql_service_password: "SqlSvcAccountPassword"

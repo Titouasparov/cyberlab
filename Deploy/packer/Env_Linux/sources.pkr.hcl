@@ -11,7 +11,9 @@ locals {
 
   # user data for cloud init
   user_data_vmware = templatefile(abspath("${path.root}/Cloud-init/user-data.pkrtpl.hcl"), {
-    static_ip      = var.ssh_host # null = dhcp for packer provisionning
+    # null = dhcp for packer provisionning. Rendered on every build, including Proxmox where ssh_host
+    # comes without static_gateway: the template cannot render a static address without a gateway
+    static_ip      = var.static_gateway != null ? var.ssh_host : null
     static_prefix  = 24
     static_gateway = var.static_gateway
     static_dns     = ["1.1.1.1"]

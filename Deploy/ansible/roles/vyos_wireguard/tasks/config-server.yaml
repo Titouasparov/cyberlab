@@ -1,34 +1,20 @@
 ---
-- name: Gather facts for play
-  vyos.vyos.vyos_facts:
-    gather_subset: "!config"
-
-- name: Delete existing interface(s)
-  vyos.vyos.vyos_config:
-    lines:
-      - "delete interfaces wireguard {{ item.interface }}"
+- name: Read the current peers
+  vyos.vyos.vyos_command:
+    commands:
+      - show configuration commands | match "interfaces wireguard {{ item.interface }} peer "
   loop: "{{ wireguard_wg_interfaces | flatten(levels=1) }}"
   loop_control:
     label: "{{ item.interface }}"
+  register: wireguard_current
+  changed_when: false
 
-- name: Configure wireguard server interface settings
+# One commit per interface, and the existing peers stay connected. Only the peers that are gone get deleted
+- name: Configure the wireguard server and its peers
   vyos.vyos.vyos_config:
-    lines:
-      - "set interfaces wireguard {{ item.interface }} address '{{ item.address }}'"
-      - "set interfaces wireguard {{ item.interface }} port '{{ item.port | default(wireguard_port)}}'"
-      - "set interfaces wireguard {{ item.interface }} private-key '{{ item.private_key }}'"      
-      - "set interfaces wireguard {{ item.interface }} description '{{ item.description | default(\"\") }}'"
+    lines: "{{ lookup('ansible.builtin.template', 'wg-server.j2').splitlines() | map('trim') | select | list }}"
   loop: "{{ wireguard_wg_interfaces | flatten(levels=1) }}"
   loop_control:
-    label: "{{ item.interface }}"
-
-
-- name: Configure wireguard server peer(s) and allowed-ips
-  vyos.vyos.vyos_config:
-    lines:
-      - "set interfaces wireguard {{ item.0.interface }} peer {{ item.1.id }} description '{{ item.1.description }}'"
-      - "set interfaces wireguard {{ item.0.interface }} peer {{ item.1.id }} public-key '{{ item.1.pubkey }}'"
-      - "set interfaces wireguard {{ item.0.interface }} peer {{ item.1.id }} allowed-ips '{{ item.1.allowed_ip }}'"
-  loop: "{{ q('subelements', wireguard_wg_interfaces, 'peer') }}"
-  loop_control:
-    label: "{{ item.0.interface }} -> {{ item.1.id }} -> {{ item.1.allowed_ip }}"
+    label: "{{ item.interface }}: {{ item.peer | length }} peer(s)"
+    index_var: wireguard_index
+  no_log: "{{ wireguard_no_log | default(true) }}"

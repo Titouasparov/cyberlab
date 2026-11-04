@@ -30,6 +30,15 @@
         msg: "Restarting"
       when: ad_promotion.reboot_required
 
+    # The AD services take a while to answer after the reboot
+    - name: Wait for Active Directory
+      ansible.windows.win_shell: Get-ADDomain | Out-Null
+      register: ad_ready
+      until: ad_ready.rc == 0
+      retries: 30
+      delay: 20
+      changed_when: false
+
     # Import custom scripts
     - name: Copy custom AD scripts
       ansible.windows.win_copy:
@@ -41,3 +50,13 @@
         $BasePath = "C:\Users\{{ ansible_user }}\Documents\ADCode"
         Import-Module "$BasePath\Modules\randomAD\randomAD.psm1"
         genAD -FromJson "$BasePath\log\out.json"
+
+    # After the scripts: its password only meets the password policy they set
+    - name: Create the SQL Server service account
+      microsoft.ad.user:
+        name: "{{ mssql_service_account }}"
+        password: "{{ mssql_service_password }}"
+        password_never_expires: true
+        enabled: true
+        state: present
+      no_log: true

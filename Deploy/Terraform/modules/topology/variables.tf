@@ -1,0 +1,136 @@
+variable "groups" {
+  description = "Student groups (groups.json). The id is fixed so that removing a group never renumbers the others"
+  type = map(object({
+    id       = number
+    students = number
+  }))
+
+  validation {
+    condition     = alltrue([for name, group in var.groups : can(regex("^[a-z][a-z0-9]{0,15}$", name))])
+    error_message = "Group names must match ^[a-z][a-z0-9]{0,15}$ (they end up in VM and port group names)."
+  }
+
+  # 10.<id * 10>.0.0/16 must stay a valid address
+  validation {
+    condition     = alltrue([for group in var.groups : group.id >= 1 && group.id <= 24 && floor(group.id) == group.id])
+    error_message = "Group ids must be integers between 1 and 24."
+  }
+
+  validation {
+    condition     = length(distinct([for group in var.groups : group.id])) == length(var.groups)
+    error_message = "Group ids must be unique."
+  }
+
+  validation {
+    condition     = alltrue([for group in var.groups : group.students >= 1 && group.students <= 5])
+    error_message = "A group must have between 1 and 5 students."
+  }
+}
+
+variable "lab" {
+  description = "Lab definition, identical for each group (lab.json)"
+  type = object({
+    border = object({
+      wan_address = string
+      wan_gateway = string
+      cpus        = optional(number, 2)
+      memory      = optional(number, 2048)
+    })
+    router = optional(object({
+      cpus   = optional(number, 2)
+      memory = optional(number, 2048)
+    }), {})
+    dns             = optional(list(string), ["1.1.1.1"])
+    ssh_public_keys = list(string)
+    subnets = map(object({
+      id = number
+      dhcp = optional(object({
+        start = number
+        stop  = number
+      }))
+    }))
+    machines = map(object({
+      id       = number
+      os       = string
+      template = string
+      role     = optional(string)
+      cpus     = optional(number, 2)
+      memory   = optional(number, 2048)
+      interfaces = list(object({
+        subnet = string
+        host   = number
+      }))
+    }))
+  })
+
+  # A VyOS router has one NIC for the transit network and one per subnet, and a VM is limited to 10 NICs
+  validation {
+    condition     = length(var.lab.subnets) >= 1 && length(var.lab.subnets) <= 9
+    error_message = "A lab must have between 1 and 9 subnets."
+  }
+
+  # 0 is the transit network, and the VLAN is <group id * 100> + <subnet id>
+  validation {
+    condition     = alltrue([for subnet in var.lab.subnets : subnet.id >= 1 && subnet.id <= 99])
+    error_message = "Subnet ids must be between 1 and 99."
+  }
+
+  validation {
+    condition     = length(distinct([for subnet in var.lab.subnets : subnet.id])) == length(var.lab.subnets)
+    error_message = "Subnet ids must be unique."
+  }
+
+  # 0 is the border and 1 the router of each group
+  validation {
+    condition     = alltrue([for machine in var.lab.machines : machine.id >= 2 && machine.id <= 99])
+    error_message = "Machine ids must be between 2 and 99."
+  }
+
+  validation {
+    condition     = length(distinct([for machine in var.lab.machines : machine.id])) == length(var.lab.machines)
+    error_message = "Machine ids must be unique."
+  }
+
+  validation {
+    condition     = alltrue([for machine in var.lab.machines : contains(["linux", "windows"], machine.os)])
+    error_message = "Machine os must be linux or windows."
+  }
+
+  validation {
+    condition     = alltrue([for machine in var.lab.machines : length(machine.interfaces) >= 1 && length(machine.interfaces) <= 10])
+    error_message = "A machine must have between 1 and 10 interfaces."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for machine in var.lab.machines : [for nic in machine.interfaces : contains(keys(var.lab.subnets), nic.subnet)]
+    ]))
+    error_message = "A machine interface references a subnet that is not defined in subnets."
+  }
+
+  # .1 is the router
+  validation {
+    condition = alltrue(flatten([
+      for machine in var.lab.machines : [for nic in machine.interfaces : nic.host >= 2 && nic.host <= 254]
+    ]))
+    error_message = "Machine interface hosts must be between 2 and 254."
+  }
+
+  validation {
+    condition = length(distinct(flatten([
+      for machine in var.lab.machines : [for nic in machine.interfaces : "${nic.subnet}/${nic.host}"]
+      ]))) == length(flatten([
+      for machine in var.lab.machines : machine.interfaces
+    ]))
+    error_message = "Two machine interfaces use the same address."
+  }
+
+  validation {
+    condition = alltrue([
+      for subnet in var.lab.subnets : subnet.dhcp == null ? true : (
+        subnet.dhcp.start >= 2 && subnet.dhcp.start <= subnet.dhcp.stop && subnet.dhcp.stop <= 254
+      )
+    ])
+    error_message = "A DHCP range must stay within 2-254 with start <= stop."
+  }
+}

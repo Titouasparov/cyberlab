@@ -1,0 +1,16 @@
+{
+  "web": [
+    "web_servers"
+  ],
+  "dc": [
+    "domain_controllers"
+  ],
+  "sql": [
+    "cyberlab_domain_members",
+    "mssql_servers"
+  ],
+  "workstation": [
+    "cyberlab_domain_members",
+    "workstations"
+  ]
+}

@@ -1,9 +1,9 @@
-template_name = "wk-win"
+# Commun Proxmox + VMware : poste Windows 10
+template_name  = "wk-win"
+admin_password = "Cy83rc0rp!hsqwQ"
+cores          = 2
+memory         = 4096
 
-admin_password           = "Cy83rc0rp!hsqwQ"
-os_iso_file = "local:iso/Win10-entreprise.iso"
-cores         = 2
-memory        = 4096
 unattend_files = [
   "unattend/wk/autounattend.xml",
   "scripts/common/winsetup.ps1",

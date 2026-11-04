@@ -1,0 +1,33 @@
+---
+# The workstation only needs to join the domain of its group, which is done by domain_join.yaml.
+# This play checks the result and leaves the domain users a way in.
+- name: Workstations
+  hosts: workstations
+
+  vars:
+    domain_short_name: "{{ domain_name.split('.')[0] | upper }}"
+
+  tasks:
+    - name: Allow Remote Desktop
+      ansible.windows.win_regedit:
+        path: HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server
+        name: fDenyTSConnections
+        data: 0
+        type: dword
+
+    - name: Open the firewall for Remote Desktop
+      community.windows.win_firewall_rule:
+        name: "Lab - Remote Desktop"
+        localport: 3389
+        action: allow
+        direction: in
+        protocol: tcp
+        state: present
+        enabled: true
+
+    - name: Let the domain users connect with Remote Desktop
+      ansible.windows.win_group_membership:
+        name: Remote Desktop Users
+        members:
+          - "{{ domain_short_name }}\\Domain Users"
+        state: present

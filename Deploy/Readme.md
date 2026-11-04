@@ -1,5 +1,7 @@
 # Deployment steps
 
+Multi-group lab on ESXi or Proxmox: see [Terraform/Lab.md](Terraform/Lab.md). The steps below describe the single lab on Proxmox.
+
 
 
 TODO

@@ -1,0 +1,63 @@
+#!/bin/sh
+# Runs on the ESXi (busybox sh). Rendered by Terraform.
+set -eu
+
+NAME='${name}'
+TEMPLATE='${template}'
+DATASTORE='/vmfs/volumes/${datastore}'
+SRC="$DATASTORE/$TEMPLATE"
+DST="$DATASTORE/$NAME"
+
+if vim-cmd vmsvc/getallvms | awk -v name="$NAME" '$2 == name { found = 1 } END { exit !found }'; then
+  echo "VM $NAME is already registered" >&2
+  exit 1
+fi
+
+if [ ! -f "$SRC/$TEMPLATE.vmx" ]; then
+  echo "Template not found: $SRC/$TEMPLATE.vmx" >&2
+  exit 1
+fi
+
+# Leftovers of a failed clone
+rm -rf "$DST"
+mkdir -p "$DST"
+
+for disk in "$SRC"/*.vmdk; do
+  case "$disk" in
+    *-flat.vmdk|*-delta.vmdk|*-sesparse.vmdk|*-ctk.vmdk) continue ;;
+  esac
+  vmkfstools -i "$disk" "$DST/$(basename "$disk")" -d thin
+done
+
+if [ -f "$SRC/$TEMPLATE.nvram" ]; then
+  cp "$SRC/$TEMPLATE.nvram" "$DST/$TEMPLATE.nvram"
+fi
+
+grep -i -v -E '^(displayName|firmware|numvcpus|cpuid\.coresPerSocket|memSize|vc\.uuid|sched\.swap\.derivedName|msg\.autoAnswer) |^(ethernet[0-9]+|guestinfo|uuid|migrate)\.' "$SRC/$TEMPLATE.vmx" > "$DST/$NAME.vmx"
+%{ if guest_os != null ~}
+sed -i '/^guestOS /d' "$DST/$NAME.vmx"
+%{ endif ~}
+
+cat >> "$DST/$NAME.vmx" <<'VMX'
+displayName = "${name}"
+firmware = "${firmware}"
+%{ if guest_os != null ~}
+guestOS = "${guest_os}"
+%{ endif ~}
+numvcpus = "${cpus}"
+memSize = "${memory}"
+uuid.action = "create"
+msg.autoAnswer = "TRUE"
+%{ for index, nic in nics ~}
+ethernet${index}.present = "TRUE"
+ethernet${index}.virtualDev = "${nic_type}"
+ethernet${index}.networkName = "${nic.network}"
+ethernet${index}.addressType = "generated"
+%{ endfor ~}
+%{ for key, value in guestinfo ~}
+guestinfo.${key} = "${value}"
+%{ endfor ~}
+VMX
+
+VMID=$(vim-cmd solo/registervm "$DST/$NAME.vmx" "$NAME")
+vim-cmd vmsvc/power.on "$VMID"

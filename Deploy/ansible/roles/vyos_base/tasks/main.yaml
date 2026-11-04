@@ -1,4 +1,43 @@
 ---
+- name: Read the interfaces
+  vyos.vyos.vyos_command:
+    commands: "{{ vyos_interfaces_l3.keys() | sort | map('regex_replace', '^(.*)$', 'show interfaces ethernet \\1') | list }}"
+  register: vyos_nics
+  changed_when: false
+
+# The inventory expects eth<n> to be the NIC number n, and VyOS only renames an interface at boot
+- name: Put the interfaces in the order of the NICs
+  when: vyos_hw_ids | length > 0
+  vars:
+    vyos_hw_ids: "{{ vyos_nics.stdout | vyos_nic_hw_ids(vyos_interfaces_l3.keys() | sort) }}"
+  block:
+    - name: Set the hardware ids
+      vyos.vyos.vyos_config:
+        lines: "{{ vyos_hw_ids }}"
+        save: true
+
+    - name: Reboot
+      vyos.vyos.vyos_command:
+        commands: reboot now
+      ignore_errors: true
+      ignore_unreachable: true
+
+    - name: Drop the connection to the rebooting router
+      ansible.builtin.meta: reset_connection
+
+    - name: Wait for the shutdown
+      ansible.builtin.pause:
+        seconds: 30
+
+    - name: Wait for VyOS
+      vyos.vyos.vyos_command:
+        commands: show version
+      register: vyos_back
+      until: vyos_back is succeeded
+      retries: 30
+      delay: 10
+      changed_when: false
+
 # Ethernet interfaces
 - name: Add IP address to interfaces
   vyos.vyos.vyos_l3_interfaces:
@@ -28,14 +67,22 @@
     label: "Added {{ interface.0.key}}.{{interface.1.vlan_id}} vif with address {{ interface.1.address }}"
 
 
+- name: Add static routes
+  vyos.vyos.vyos_config:
+    lines:
+      - set protocols static route {{ item.prefix }} next-hop {{ item.next_hop }}
+  loop: "{{ vyos_static_routes }}"
+  loop_control:
+    label: "Route to {{ item.prefix }} via {{ item.next_hop }}"
+
+
 - name: Enable NAT for subnets
   vyos.vyos.config:
     lines:
       - set nat source rule {{ ansible_loop.index * 10 }} outbound-interface name eth0
       - set nat source rule {{ ansible_loop.index * 10 }} source address {{ item }}
       - set nat source rule {{ ansible_loop.index * 10 }} translation address masquerade
-    save: true
-  loop: "{{ [dmz_subnet, intra_subnet] }}"
+  loop: "{{ vyos_nat_sources }}"
   loop_control:
     extended: true
     label: "NAT set for source {{ item }} to eth0"
@@ -45,7 +92,7 @@
 # Apply dhcp conf for both vif and eth interfaces
 - name: "compute dchp data"
   ansible.builtin.set_fact:
-    dhcp_servers: "{{ (vyos_interfaces_l3 | dict2items | json_query('[?value.dhcp].value')) + (vyos_interfaces_l3 | dict2items | json_query('[*].value.vifs[?dhcp][]')) }}"
+    dhcp_servers: "{{ (vyos_interfaces_l3.values() | selectattr('dhcp', 'defined') | list) + (vyos_interfaces_l3.values() | selectattr('vifs', 'defined') | map(attribute='vifs') | flatten | selectattr('dhcp', 'defined') | list) }}"
 
 - name: "set up dhcp"
   vyos.vyos.vyos_config:

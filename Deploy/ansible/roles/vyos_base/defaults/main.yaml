@@ -1,3 +1,5 @@
 vyos_interfaces_l3: {}
+vyos_static_routes: []
+vyos_nat_sources: []
 dmz_if: "vndmz"
 intra_if: "vnintra"

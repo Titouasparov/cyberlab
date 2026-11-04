@@ -1,0 +1,86 @@
+{
+  "border": {
+    "wan_address": "192.168.1.50/24",
+    "wan_gateway": "192.168.1.254",
+    "memory": 1024
+  },
+  "admin_password": "CyberLab-2026!",
+  "dns": [
+    "1.1.1.1"
+  ],
+  "ssh_public_keys": [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO7ZFuqgbK1Do/2VjvydxQao/oTVz2hSN9GWIvpemIET cle-ansible"
+  ],
+  "subnets": {
+    "dmz": {
+      "id": 20,
+      "dhcp": {
+        "start": 100,
+        "stop": 200
+      }
+    },
+    "intra": {
+      "id": 30,
+      "dhcp": {
+        "start": 100,
+        "stop": 200
+      }
+    }
+  },
+  "machines": {
+    "dmz01": {
+      "id": 10,
+      "os": "linux",
+      "template": "ubuntu",
+      "interfaces": [
+        {
+          "subnet": "dmz",
+          "host": 10
+        }
+      ],
+      "role": "web"
+    },
+    "dc01": {
+      "id": 11,
+      "os": "windows",
+      "template": "winserver2022",
+      "memory": 4096,
+      "interfaces": [
+        {
+          "subnet": "intra",
+          "host": 10
+        }
+      ],
+      "role": "dc"
+    },
+    "sql01": {
+      "id": 12,
+      "os": "windows",
+      "template": "winserver2022",
+      "memory": 4096,
+      "interfaces": [
+        {
+          "subnet": "intra",
+          "host": 79
+        }
+      ],
+      "role": "sql"
+    },
+    "wks01": {
+      "id": 13,
+      "os": "windows",
+      "template": "winEnterprise",
+      "memory": 2048,
+      "interfaces": [
+        {
+          "subnet": "intra",
+          "host": 50
+        }
+      ],
+      "role": "workstation"
+    }
+  },
+  "router": {
+    "memory": 1024
+  }
+}

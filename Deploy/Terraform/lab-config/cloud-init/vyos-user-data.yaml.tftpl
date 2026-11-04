@@ -1,0 +1,5 @@
+#cloud-config
+vyos_config_commands:
+%{ for command in commands ~}
+  - ${jsonencode(command)}
+%{ endfor ~}

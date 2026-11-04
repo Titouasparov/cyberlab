@@ -10,25 +10,28 @@
     state: present
     update_cache: yes
 
-- name: 2. Download Sury PHP GPG release keyring package
-  ansible.builtin.get_url:
-    url: https://packages.sury.org/debsuryorg-archive-keyring.deb
-    dest: /tmp/debsuryorg-archive-keyring.deb
+- name: 2. Add the Sury PHP repository (Debian only, Ubuntu ships PHP 8.5)
+  when: ansible_facts['distribution'] == 'Debian'
+  block:
+    - name: 2. Download Sury PHP GPG release keyring package
+      ansible.builtin.get_url:
+        url: https://packages.sury.org/debsuryorg-archive-keyring.deb
+        dest: /tmp/debsuryorg-archive-keyring.deb
 
-- name: 2b. Install Sury GPG keyring package
-  ansible.builtin.apt:
-    deb: /tmp/debsuryorg-archive-keyring.deb
+    - name: 2b. Install Sury GPG keyring package
+      ansible.builtin.apt:
+        deb: /tmp/debsuryorg-archive-keyring.deb
 
-- name: 3. Add Sury PHP repository
-  ansible.builtin.copy:
-    content: "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ {{ ansible_facts['distribution_release'] }} main\n"
-    dest: /etc/apt/sources.list.d/php.list
-  register: php_repo_added
+    - name: 3. Add Sury PHP repository
+      ansible.builtin.copy:
+        content: "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ {{ ansible_facts['distribution_release'] }} main\n"
+        dest: /etc/apt/sources.list.d/php.list
+      register: php_repo_added
 
-- name: 3b. Update apt cache after adding PHP repository
-  ansible.builtin.apt:
-    update_cache: yes
-  when: php_repo_added is changed
+    - name: 3b. Update apt cache after adding PHP repository
+      ansible.builtin.apt:
+        update_cache: yes
+      when: php_repo_added is changed
 
 - name: 4. Install Apache2, MariaDB server, and PHP 8.5 extensions
   ansible.builtin.apt:
@@ -49,6 +52,16 @@
       - php8.5-gd
       - libapache2-mod-php8.5
     state: present
+
+- name: 4b. Enable the Apache modules used by the vhost
+  ansible.builtin.command: "a2enmod {{ item }}"
+  args:
+    creates: "/etc/apache2/mods-enabled/{{ item }}.load"
+  loop:
+    - ssl
+    - headers
+    - rewrite
+  notify: Restart Apache
 
 - name: 5. Start and enable Apache and MariaDB services
   ansible.builtin.systemd:

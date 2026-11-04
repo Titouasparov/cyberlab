@@ -6,3 +6,9 @@ collections:
     version: ">=1.0.0"
   - name: vyos.vyos
     version: ">=1.0.0"
+  - name: community.windows
+    version: ">=1.0.0"
+  - name: community.general
+    version: ">=1.0.0"
+  - name: community.mysql
+    version: ">=1.0.0"

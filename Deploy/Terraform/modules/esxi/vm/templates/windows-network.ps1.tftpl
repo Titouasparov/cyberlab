@@ -1,0 +1,23 @@
+# The interfaces are named Ethernet0 and up on ESXi, in the order of the NICs. Stop rather than
+# leave a machine without its address if one is missing
+%{ for index, nic in nics ~}
+$adapter = Get-NetAdapter -Name 'Ethernet${index}' -ErrorAction Stop
+Set-NetIPInterface -InterfaceIndex $adapter.ifIndex -Dhcp Disabled
+%{ if index == 0 ~}
+New-NetIPAddress -InterfaceIndex $adapter.ifIndex -IPAddress '${split("/", nic.address)[0]}' -PrefixLength ${split("/", nic.address)[1]} -DefaultGateway '${gateway}'
+Set-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -ServerAddresses ${join(",", [for server in dns : "'${server}'"])}
+%{ else ~}
+New-NetIPAddress -InterfaceIndex $adapter.ifIndex -IPAddress '${split("/", nic.address)[0]}' -PrefixLength ${split("/", nic.address)[1]}
+%{ endif ~}
+%{ endfor ~}
+
+# Ansible comes from the admin VPN, outside the local subnet: on a Public network the WinRM rule only
+# accepts the local subnet, and the profile may still be Public when Ansible connects
+Get-NetFirewallRule -Name 'WINRM-HTTP-In-TCP*' | Set-NetFirewallRule -RemoteAddress Any
+
+# Sets every network to private at startup, to allow WinRM
+$taskName = "SetNetworkPrivate"
+$action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -Command `"Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private`""
+$trigger = New-ScheduledTaskTrigger -AtStartup
+$principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+Register-ScheduledTask -Action $action -Trigger $trigger -Principal $principal -TaskName $taskName

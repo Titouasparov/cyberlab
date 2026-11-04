@@ -1,10 +1,17 @@
 #SPDX-License-Identifier: MIT-0
 ---
-management_interface: "eth0"
-dmz_interface: "eth0.10"
-intra_interface: "eth0.20"
-vpn_interface: "wg0"
+vyos_firewall_vpn_interface: "wg0"
+vyos_firewall_wan_interface: "eth0"
+vyos_firewall_transit_interface: "eth0"
 
-management_subnet: "10.10.0.0/24"
-dmz_subnet: "10.20.0.0/24"
-intra_subnet: "10.30.0.0/24"
+# Subnets that the students of a group can reach through the VPN
+vyos_firewall_student_subnets: ["dmz"]
+
+# Allowed flows between the subnets of a group. Everything else is dropped
+vyos_firewall_subnet_flows:
+  - { from: "intra", to: "dmz" }
+
+# Set to false once the deployment is done: the machines leave LAB_INSTALLERS and lose the internet.
+# vyos_firewall_machines comes from the inventory
+vyos_firewall_internet: true
+vyos_firewall_lab_installers: "{{ vyos_firewall_machines if vyos_firewall_internet | bool else [] }}"
