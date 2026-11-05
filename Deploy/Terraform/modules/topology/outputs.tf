@@ -11,7 +11,7 @@ output "vms" {
 output "facts" {
   description = "What the Ansible side needs (cyberlab inventory)"
   value = {
-    admin_user = var.lab.admin_user
+    admin_user = var.lab.default_admin_user
     networks   = local.networks
     dns        = var.lab.dns
     firewall   = var.lab.firewall
