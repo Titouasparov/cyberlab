@@ -16,8 +16,8 @@ provider "proxmox" {
 module "topology" {
   source = "../../modules/topology"
 
-  lab    = jsondecode(file("${path.root}/../../lab-config/lab.json"))
-  groups = jsondecode(file("${path.root}/../../lab-config/groups.json"))
+  lab    = jsondecode(file("${path.root}/../../../scenarios/${var.scenario}/lab.json"))
+  groups = jsondecode(file("${path.root}/../../../scenarios/${var.scenario}/groups.json"))
 }
 
 # VLAN aware without IP: the border attached without tag acts as the trunk

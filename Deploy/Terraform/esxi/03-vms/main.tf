@@ -2,11 +2,11 @@ module "topology" {
   source = "../../modules/topology"
 
   lab    = local.lab
-  groups = jsondecode(file("${path.root}/../../lab-config/groups.json"))
+  groups = jsondecode(file("${path.root}/../../../scenarios/${var.scenario}/groups.json"))
 }
 
 locals {
-  lab = jsondecode(file("${path.root}/../../lab-config/lab.json"))
+  lab = jsondecode(file("${path.root}/../../../scenarios/${var.scenario}/lab.json"))
 
   network_names = merge(
     { wan = var.wan_network, trunk = var.trunk_portgroup },
@@ -40,7 +40,7 @@ module "vm" {
   ]
 
   commands       = each.value.commands
-  admin_user     = each.value.os == "windows" ? var.windows_admin_user : var.linux_admin_user
-  admin_password = local.lab.admin_password
+  admin_user     = local.lab.admin_user
+  admin_password = each.value.admin_password
   ssh_keys       = local.lab.ssh_public_keys
 }

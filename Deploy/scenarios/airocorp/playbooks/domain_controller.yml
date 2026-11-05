@@ -42,7 +42,7 @@
     # Import custom scripts
     - name: Copy custom AD scripts
       ansible.windows.win_copy:
-        src: "../../../ADCode"
+        src: "{{ playbook_dir }}/../files/ADCode"
         dest: '{{ad_scripts_path}}'
     
     - name: Run populating scripts

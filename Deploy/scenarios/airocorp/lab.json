@@ -4,13 +4,30 @@
     "wan_gateway": "192.168.1.254",
     "memory": 1024
   },
-  "admin_password": "CyberLab-2026!",
+  "default_admin_user": "admin",
+  "default_admin_password": "CyberLab-2026!",
+  
+  "vpn_admins": 1,
   "dns": [
     "1.1.1.1"
   ],
   "ssh_public_keys": [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO7ZFuqgbK1Do/2VjvydxQao/oTVz2hSN9GWIvpemIET cle-ansible"
   ],
+  "router": {
+    "memory": 1024
+  },
+  "firewall": {
+    "student_subnets": [
+      "dmz"
+    ],
+    "subnet_flows": [
+      {
+        "from": "intra",
+        "to": "dmz"
+      }
+    ]
+  },
   "subnets": {
     "dmz": {
       "id": 20,
@@ -36,6 +53,10 @@
         {
           "subnet": "dmz",
           "host": 10
+        },
+        {
+          "subnet": "intra",
+          "host": 5
         }
       ],
       "role": "web"
@@ -79,8 +100,5 @@
       ],
       "role": "workstation"
     }
-  },
-  "router": {
-    "memory": 1024
   }
 }

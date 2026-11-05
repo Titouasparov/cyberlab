@@ -3,3 +3,6 @@ ansible_winrm_scheme: http
 ansible_port: 5985
 ansible_winrm_transport: ntlm
 ansible_winrm_server_cert_validation: ignore
+# A busy machine can take more than the default 30 seconds to answer, for instance during a large download
+ansible_winrm_operation_timeout_sec: 120
+ansible_winrm_read_timeout_sec: 150

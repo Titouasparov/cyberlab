@@ -4,6 +4,12 @@ Deploys the multi-group lab on Proxmox or VMware ESXi. Design and addressing rul
 
 Run every command from `Deploy/`. The secrets are decrypted to a temporary file for the duration of each command.
 
+A lab is described in `scenarios/<name>/` (see [scenarios/README.md](scenarios/README.md)). Choose the scenario once per shell:
+
+```bash
+export SCENARIO=airocorp TF_VAR_scenario=airocorp
+```
+
 | Step | Tool | Proxmox | VMware |
 |---|---|---|---|
 | 1 - Network | Terraform | `proxmox/01-network` | `esxi/01-network` |
@@ -15,8 +21,8 @@ Run every command from `Deploy/`. The secrets are decrypted to a temporary file 
 
 Common:
 
-- `lab.json`: `border.wan_address`, `wan_gateway`, `admin_password` and `ssh_public_keys`
-- `groups.json`: the groups and their number of students (5 at most)
+- `scenarios/$SCENARIO/lab.json`: `border.wan_address`, `wan_gateway`, `admin_user`, `admin_password` and `ssh_public_keys`. A machine can set its own `admin_password`, in every group
+- `scenarios/$SCENARIO/groups.json`: the groups and their number of students (5 at most)
 - The private key matching `ssh_public_keys` loaded in your agent (`ssh-add ~/.ssh/vyos`): Ansible connects to VyOS with it
 - `wireguard-tools` and `sudo` on the machine running Ansible, for the admin VPN
 - Ansible dependencies, from `Deploy/ansible`: `uv pip install -r requirements.txt` and `ansible-galaxy collection install -r requirements.yml`
@@ -153,26 +159,25 @@ Same steps on both hypervisors, apart from the inventory command.
 
 ### Generate the Ansible inventory
 
-To run after each `apply`, and when switching hypervisor: both share `group_vars` and `host_vars`.
+To run after each `apply`, and when switching hypervisor: a scenario has one inventory at a time.
 
 Proxmox:
 
 ```bash
-terraform -chdir=Terraform/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab inventory --roles-file ansible/lab_roles.json --output ansible/inventory/hosts.json
+terraform -chdir=Terraform/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab inventory --roles-file scenarios/$SCENARIO/lab_roles.json --output scenarios/$SCENARIO/inventory/hosts.json
 ```
 
 VMware:
 
 ```bash
-terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab inventory --roles-file ansible/lab_roles.json --output ansible/inventory/hosts.json
+terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab inventory --roles-file scenarios/$SCENARIO/lab_roles.json --output scenarios/$SCENARIO/inventory/hosts.json
 ```
 
 | Generated file | Content |
 |---|---|
-| `inventory/hosts.json` | hosts, `ansible_host` and groups |
-| `inventory/host_vars/<vm>.json` | network config of each VyOS |
-| `inventory/group_vars/lab_linux.json`, `lab_windows.json` | credentials of the machines |
-| `inventory/group_vars/lab_routers.json` | SSH proxy of the routers |
+| `scenarios/$SCENARIO/inventory/hosts.json` | hosts, `ansible_host` and groups |
+| `.../host_vars/<vm>.json` | network config of each VyOS, user and password of each machine |
+| `.../group_vars/lab_routers.json` | SSH proxy of the routers |
 
 How Ansible reaches each host:
 
@@ -182,14 +187,22 @@ How Ansible reaches each host:
 | Routers | SSH jump through the border | they are configured before the VPN exists |
 | Linux and Windows machines | admin VPN | started after the `vyos` step |
 
-Generated files are in JSON and replaced each time. Files written by hand are in YAML and left untouched. A group cannot have both: Ansible only loads one file per name.
+These JSON files are replaced each time. The variables written by hand are in YAML: `ansible/inventory/group_vars` for what all scenarios share, `scenarios/$SCENARIO/inventory/group_vars` for the scenario. A group cannot have both a YAML and a JSON file: Ansible only loads one file per name.
 
 ### VPN profiles
 
-One profile per student, in `../Wireguard/lab/peers/<group>/`, and one administrator profile in `../Wireguard/lab/peers/admin/`. Running it again keeps the existing keys, adds new students and revokes those removed from `groups.json`.
+One profile per student, in `../Wireguard/$SCENARIO/peers/<group>/`, and one per administrator in `../Wireguard/$SCENARIO/peers/admin/`. Set the number of administrators with `vpn_admins` in `lab.json`, then run this command and the `vyos` step. Each person keeps their own profile: WireGuard only attaches a key to one machine at a time. Running it again keeps the existing keys, adds new students and revokes those removed from `groups.json`.
+
+Proxmox:
 
 ```bash
-uv run --project ../cyberlab cyberlab lab-vpn --groups-file Terraform/lab-config/groups.json --endpoint <BORDER_WAN_IP> --output-dir ../Wireguard/lab
+terraform -chdir=Terraform/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab lab-vpn --endpoint <BORDER_WAN_IP> --output-dir ../Wireguard/$SCENARIO
+```
+
+VMware:
+
+```bash
+terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab lab-vpn --endpoint <BORDER_WAN_IP> --output-dir ../Wireguard/$SCENARIO
 ```
 
 ### vyos
@@ -197,15 +210,15 @@ uv run --project ../cyberlab cyberlab lab-vpn --groups-file Terraform/lab-config
 Configures the border (one VIF per group on the trunk, routes, NAT, WireGuard), then the routers (interfaces, DHCP), and the firewalls of both.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory/hosts.json ansible/playbooks/lab_network.yaml -e "@../Wireguard/lab/server/vars.json"
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory ansible/playbooks/lab_network.yaml -e "@../Wireguard/$SCENARIO/server/vars.json"
 ```
 
 | From | To | Result |
 |---|---|---|
-| Students of a group (VPN) | `dmz` of their lab | allowed (`vyos_firewall_student_subnets`) |
+| Students of a group (VPN) | `dmz` of their lab | allowed (`firewall.student_subnets` in `lab.json`) |
 | Students of a group (VPN) | `intra` of their lab, other labs, internet, other students | dropped |
 | Administrator (VPN) | every subnet of every lab | allowed: `VPN_ADMIN` group on the border and on each router |
-| `intra` | `dmz` | allowed |
+| `intra` | `dmz` | allowed (`firewall.subnet_flows` in `lab.json`) |
 | `dmz` | `intra` | dropped |
 | Machine in `LAB_INSTALLERS` | internet | allowed |
 | Machine out of `LAB_INSTALLERS` | internet | dropped |
@@ -213,24 +226,28 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory/hosts.j
 
 ### Admin VPN
 
-The next playbooks reach the machines through it. Keep it up while they run:
+The next playbooks reach the machines through it. Keep it up while they run. The profile goes to `/etc/wireguard` because AppArmor can prevent `wg-quick` from reading the home folder on Ubuntu:
 
 ```bash
-sudo wg-quick up ../Wireguard/lab/peers/admin/admin.conf
+sudo install -m 600 ../Wireguard/$SCENARIO/peers/admin/admin01.conf /etc/wireguard/lab-admin.conf
+```
+
+```bash
+sudo wg-quick up lab-admin
 ```
 
 To stop it:
 
 ```bash
-sudo wg-quick down ../Wireguard/lab/peers/admin/admin.conf
+sudo wg-quick down lab-admin
 ```
 
 ### dc
 
-Creates the domain, the SQL Server service account, then populates the AD with `ADCode`.
+Creates the domain, the SQL Server service account, then populates the AD with `files/ADCode`.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory/hosts.json ansible/playbooks/domain_controller.yml
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/domain_controller.yml
 ```
 
 ### join domain
@@ -238,7 +255,7 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory/hosts.j
 Joins each member to the domain of its group.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory/hosts.json ansible/playbooks/domain_join.yaml
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/domain_join.yaml
 ```
 
 ### workstation
@@ -246,19 +263,19 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory/hosts.j
 Allows Remote Desktop for the domain users. The workstation must have joined the domain.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory/hosts.json ansible/playbooks/workstation.yaml
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/workstation.yaml
 ```
 
 ### mssql
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory/hosts.json ansible/playbooks/mssql.yaml
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/mssql.yaml
 ```
 
 ### webapp
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory/hosts.json ansible/playbooks/cyberlab.yaml
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/cyberlab.yaml
 ```
 
 ### Close the internet
@@ -266,7 +283,7 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory/hosts.j
 Once everything is deployed, take the machines out of `LAB_INSTALLERS`:
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory/hosts.json ansible/playbooks/lab_network.yaml -e "@../Wireguard/lab/server/vars.json" -e vyos_firewall_internet=false
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory ansible/playbooks/lab_network.yaml -e "@../Wireguard/$SCENARIO/server/vars.json" -e vyos_firewall_internet=false
 ```
 
 Running `lab_network.yaml` without this option puts them back.

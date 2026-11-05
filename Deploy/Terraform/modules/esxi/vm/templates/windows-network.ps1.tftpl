@@ -1,7 +1,9 @@
-# The interfaces are named Ethernet0 and up on ESXi, in the order of the NICs. Stop rather than
-# leave a machine without its address if one is missing
+# In the order of the NICs: their names depend on the Windows version (Ethernet0, Ethernet0 2...),
+# unlike their position on the PCI bus. Stop rather than leave a machine without its address
+$ErrorActionPreference = 'Stop'
+$adapters = @(Get-NetAdapter -Physical | Sort-Object { $info = Get-NetAdapterHardwareInfo -Name $_.Name; ($info.Bus * 1000) + $info.Device })
 %{ for index, nic in nics ~}
-$adapter = Get-NetAdapter -Name 'Ethernet${index}' -ErrorAction Stop
+$adapter = $adapters[${index}]
 Set-NetIPInterface -InterfaceIndex $adapter.ifIndex -Dhcp Disabled
 %{ if index == 0 ~}
 New-NetIPAddress -InterfaceIndex $adapter.ifIndex -IPAddress '${split("/", nic.address)[0]}' -PrefixLength ${split("/", nic.address)[1]} -DefaultGateway '${gateway}'
@@ -11,13 +13,18 @@ New-NetIPAddress -InterfaceIndex $adapter.ifIndex -IPAddress '${split("/", nic.a
 %{ endif ~}
 %{ endfor ~}
 
-# Ansible comes from the admin VPN, outside the local subnet: on a Public network the WinRM rule only
-# accepts the local subnet, and the profile may still be Public when Ansible connects
-Get-NetFirewallRule -Name 'WINRM-HTTP-In-TCP*' | Set-NetFirewallRule -RemoteAddress Any
+# Ansible comes from the admin VPN, outside the local subnet, and the network may still be Public when
+# it connects. On Windows 10, the WinRM rule of that profile is disabled by default
+Get-NetFirewallRule -Name 'WINRM-HTTP-In-TCP*' | Set-NetFirewallRule -Enabled True -RemoteAddress Any
 
-# Sets every network to private at startup, to allow WinRM
+# Windows needs a moment to identify the network after the IP configuration
+for ($i = 0; $i -lt 30 -and -not (Get-NetConnectionProfile -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 2 }
+Get-NetConnectionProfile -ErrorAction SilentlyContinue | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue
+
+# Sets every network to private at each startup. Delayed for the same reason
 $taskName = "SetNetworkPrivate"
 $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -Command `"Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private`""
 $trigger = New-ScheduledTaskTrigger -AtStartup
+$trigger.Delay = "PT1M"
 $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
 Register-ScheduledTask -Action $action -Trigger $trigger -Principal $principal -TaskName $taskName

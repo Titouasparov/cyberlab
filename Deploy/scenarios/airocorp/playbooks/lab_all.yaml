@@ -2,7 +2,7 @@
 # Deploys a lab from the network to the applications. Then run lab_network.yaml with
 # -e vyos_firewall_internet=false to take the machines out of LAB_INSTALLERS
 - name: Network, VPN and firewalls
-  ansible.builtin.import_playbook: lab_network.yaml
+  ansible.builtin.import_playbook: ../../../ansible/playbooks/lab_network.yaml
 
 - name: Domain controllers
   ansible.builtin.import_playbook: domain_controller.yml

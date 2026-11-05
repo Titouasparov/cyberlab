@@ -52,7 +52,12 @@ msg.autoAnswer = "TRUE"
 ethernet${index}.present = "TRUE"
 ethernet${index}.virtualDev = "${nic_type}"
 ethernet${index}.networkName = "${nic.network}"
+%{ if nic.mac != null ~}
+ethernet${index}.addressType = "static"
+ethernet${index}.address = "${nic.mac}"
+%{ else ~}
 ethernet${index}.addressType = "generated"
+%{ endif ~}
 %{ endfor ~}
 %{ for key, value in guestinfo ~}
 guestinfo.${key} = "${value}"

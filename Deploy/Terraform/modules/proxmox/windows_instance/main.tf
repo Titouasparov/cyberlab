@@ -28,7 +28,7 @@ resource "proxmox_virtual_environment_file" "cloud_init_user_data" {
   node_name    = var.node_name
 
   source_raw {
-    data = templatefile("${path.module}/../../../lab-config/cloud-init/windows-user-data.ps1.tftpl", {
+    data = templatefile("${path.module}/../../../cloud-init/windows-user-data.ps1.tftpl", {
       hostname = var.vm_name
       # On passe la liste des contenus générés au master
       script_contents = local.evaluated_scripts

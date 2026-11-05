@@ -3,7 +3,33 @@
 # A change of CPU, memory, NIC or guestinfo replaces the VM.
 
 locals {
-  windows_user_data = var.os != "windows" ? null : templatefile("${path.module}/../../../lab-config/cloud-init/windows-user-data.ps1.tftpl", {
+  # Linux finds its NICs by MAC in netplan: the names and the order of detection are not guaranteed.
+  # Derived from the VM name, within the range VMware allows for static addresses (00:50:56:00-3f:xx:xx)
+  nic_hashes = [for index, nic in var.nics : sha256("${var.name}/${index}")]
+  nics = [
+    for index, nic in var.nics : merge(nic, {
+      mac = var.os != "linux" ? null : format(
+        "00:50:56:%02x:%s:%s",
+        parseint(substr(local.nic_hashes[index], 0, 2), 16) % 64,
+        substr(local.nic_hashes[index], 2, 2),
+        substr(local.nic_hashes[index], 4, 2),
+      )
+    })
+  ]
+
+  # The default route and the DNS only go through the main interface
+  netplan_ethernets = {
+    for index, nic in local.nics : "nic${index}" => {
+      for key, value in {
+        match       = { macaddress = nic.mac }
+        addresses   = nic.address == null ? null : [nic.address]
+        nameservers = index == 0 ? { addresses = var.dns } : null
+        routes      = index == 0 ? [{ to = "default", via = var.gateway }] : null
+      } : key => value if value != null
+    }
+  }
+
+  windows_user_data = var.os != "windows" ? null : templatefile("${path.module}/../../../cloud-init/windows-user-data.ps1.tftpl", {
     hostname = var.hostname
     script_contents = [
       templatefile("${path.module}/templates/windows-network.ps1.tftpl", {
@@ -15,7 +41,7 @@ locals {
   })
 
   user_data = {
-    vyos = var.os != "vyos" ? null : templatefile("${path.module}/../../../lab-config/cloud-init/vyos-user-data.yaml.tftpl", {
+    vyos = var.os != "vyos" ? null : templatefile("${path.module}/../../../cloud-init/vyos-user-data.yaml.tftpl", {
       commands = var.commands
     })
     linux = var.os != "linux" ? null : templatefile("${path.module}/templates/linux-user-data.yaml.tftpl", {
@@ -34,17 +60,8 @@ locals {
     },
     var.os != "linux" ? {} : {
       network = {
-        version = 2
-        ethernets = {
-          # Without match, netplan takes the key for the name of the interface (ens160 on vmxnet3).
-          # Only the main interface, the others are up to Ansible: e* would also match them
-          main = {
-            match       = { name = "e*" }
-            addresses   = [var.nics[0].address]
-            nameservers = { addresses = var.dns }
-            routes      = [{ to = "default", via = var.gateway }]
-          }
-        }
+        version   = 2
+        ethernets = local.netplan_ethernets
       }
     },
     var.os != "windows" ? {} : {
@@ -71,7 +88,7 @@ locals {
     guest_os  = var.os == "linux" ? "ubuntu-64" : null
     cpus      = var.cpus
     memory    = var.memory
-    nics      = var.nics
+    nics      = local.nics
     nic_type  = var.nic_type
     guestinfo = local.guestinfo
   })

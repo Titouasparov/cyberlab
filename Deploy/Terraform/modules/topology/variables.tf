@@ -30,6 +30,10 @@ variable "groups" {
 variable "lab" {
   description = "Lab definition, identical for each group (lab.json)"
   type = object({
+    admin_user     = string
+    admin_password = string
+    # Number of administrator profiles on the VPN
+    vpn_admins = optional(number, 1)
     border = object({
       wan_address = string
       wan_gateway = string
@@ -40,7 +44,14 @@ variable "lab" {
       cpus   = optional(number, 2)
       memory = optional(number, 2048)
     }), {})
-    dns             = optional(list(string), ["1.1.1.1"])
+    dns = optional(list(string), ["1.1.1.1"])
+    firewall = optional(object({
+      student_subnets = optional(list(string), [])
+      subnet_flows = optional(list(object({
+        from = string
+        to   = string
+      })), [])
+    }), {})
     ssh_public_keys = list(string)
     subnets = map(object({
       id = number
@@ -54,14 +65,30 @@ variable "lab" {
       os       = string
       template = string
       role     = optional(string)
-      cpus     = optional(number, 2)
-      memory   = optional(number, 2048)
+      # Replaces the admin_password of the lab on this machine, in every group
+      admin_password = optional(string)
+      cpus           = optional(number, 2)
+      memory         = optional(number, 2048)
       interfaces = list(object({
         subnet = string
         host   = number
       }))
     }))
   })
+
+  validation {
+    condition = alltrue([
+      for name in concat(var.lab.firewall.student_subnets, flatten([for flow in var.lab.firewall.subnet_flows : [flow.from, flow.to]])) :
+      contains(keys(var.lab.subnets), name)
+    ])
+    error_message = "The firewall block references a subnet that is not defined in subnets."
+  }
+
+  # 172.16.0.1 is the server
+  validation {
+    condition     = var.lab.vpn_admins >= 1 && var.lab.vpn_admins <= 253 && floor(var.lab.vpn_admins) == var.lab.vpn_admins
+    error_message = "vpn_admins must be an integer between 1 and 253."
+  }
 
   # A VyOS router has one NIC for the transit network and one per subnet, and a VM is limited to 10 NICs
   validation {

@@ -106,7 +106,7 @@
 
 - name: 10. Copy and extract the Airocorp archive into the web directory
   ansible.builtin.unarchive:
-    src: ../../../web_apps/airocorp.tar.gz
+    src: airocorp.tar.gz
     dest: /var/www/html/airocorp
     creates: /var/www/html/airocorp/composer.json
 

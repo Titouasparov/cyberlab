@@ -1,3 +1,8 @@
+variable "scenario" {
+  description = "Folder in Deploy/scenarios holding lab.json and groups.json"
+  type        = string
+}
+
 variable "proxmox" {
   type = object({
     url       = string

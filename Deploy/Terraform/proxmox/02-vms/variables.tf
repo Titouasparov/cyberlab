@@ -1,3 +1,8 @@
+variable "scenario" {
+  description = "Folder in Deploy/scenarios holding lab.json and groups.json"
+  type        = string
+}
+
 variable "proxmox" {
   type = object({
     url       = string
@@ -38,14 +43,4 @@ variable "snippets_datastore" {
 variable "cloud_init_datastore" {
   type    = string
   default = "local-lvm"
-}
-
-variable "linux_admin_user" {
-  type    = string
-  default = "ubuntu"
-}
-
-variable "windows_admin_user" {
-  type    = string
-  default = "Admin"
 }

@@ -1,1 +1,3 @@
 ansible_connection: ssh
+# Host keys change each time the lab is recreated
+ansible_ssh_common_args: -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null

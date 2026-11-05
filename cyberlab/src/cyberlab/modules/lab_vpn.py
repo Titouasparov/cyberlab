@@ -1,38 +1,20 @@
 import json
 from pathlib import Path
 import shutil
+import sys
 
 from cyberlab.modules.wg import generate_wireguard_keypair, get_public_key_from_private
 
-SERVER_ADDRESS = "172.16.0.1/16"
-ADMIN_SUBNET = "172.16.0.0/24"
-ADMIN_ADDRESS = "172.16.0.2/32"
-ADMIN_ALLOWED_IPS = "10.0.0.0/8"
 ADMIN_DIR = "admin"
-
-
-def group_range(group_id):
-    """Addressing range of a group. Same rule as Terraform/modules/topology."""
-    return f"10.{group_id * 10}.0.0/16"
-
-
-def student_address(group_id, student):
-    """VPN address of a student: the group's /24 lets the border firewall tell groups apart."""
-    return f"172.16.{group_id}.{student}/32"
-
-
-def student_subnet(group_id):
-    """VPN range of a group: its firewall group on the border and on its router."""
-    return f"172.16.{group_id}.0/24"
 
 
 def setup_parser(parser):
     """Configures the arguments of the per-group VPN generator."""
     parser.add_argument(
-        "--groups-file",
-        dest="groups_file",
-        required=True,
-        help="Path to groups.json",
+        "--facts",
+        dest="facts",
+        default="-",
+        help="Output of `terraform output -json lab` (default: stdin)",
     )
     parser.add_argument(
         "--endpoint",
@@ -77,7 +59,12 @@ def write_private(path, content):
 
 def run(args):
     """Generates one profile per student. Existing keys are kept, removed students are revoked."""
-    groups = json.loads(Path(args.groups_file).read_text())
+    raw_facts = sys.stdin.read() if args.facts == "-" else Path(args.facts).read_text()
+    vpn = json.loads(raw_facts).get("vpn")
+    if vpn is None or "admin_addresses" not in vpn:
+        print("Error: the facts are outdated, run terraform apply first", file=sys.stderr)
+        sys.exit(1)
+    groups = vpn["groups"]
     base_dir = Path(args.output_dir)
     server_dir = base_dir / "server"
     peers_dir = base_dir / "peers"
@@ -103,16 +90,19 @@ def run(args):
     peers = []
     created = 0
 
-    profiles = [(ADMIN_DIR, "admin", "Lab administrator", ADMIN_ADDRESS, ADMIN_ALLOWED_IPS)]
+    profiles = [
+        (ADMIN_DIR, f"admin{admin:02d}", f"Lab administrator {admin:02d}", address, vpn["admin_allowed_ips"])
+        for admin, address in enumerate(vpn["admin_addresses"], start=1)
+    ]
     for group_name, group in sorted(groups.items()):
-        for student in range(1, group["students"] + 1):
+        for student, address in enumerate(group["addresses"], start=1):
             profiles.append(
                 (
                     group_name,
                     f"{group_name}-student{student:02d}",
                     f"{group_name} student {student:02d}",
-                    student_address(group["id"], student),
-                    group_range(group["id"]),
+                    address,
+                    group["allowed_ips"],
                 )
             )
 
@@ -166,7 +156,7 @@ PersistentKeepalive = 25
             {
                 "interface": args.interface,
                 "private_key": server_priv,
-                "address": SERVER_ADDRESS,
+                "address": vpn["server_address"],
                 "port": args.port,
                 "description": f"Lab VPN - {args.interface}",
                 "peer": peers,

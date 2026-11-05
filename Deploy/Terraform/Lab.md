@@ -10,14 +10,14 @@ Déploie un lab identique par groupe d'étudiants, derrière un VyOS de bordure 
 
 ## Configuration
 
-Tout se décrit dans `lab-config/` et vaut pour les deux hyperviseurs :
+Tout se décrit dans `scenarios/<nom>/` et vaut pour les deux hyperviseurs :
 
 - `groups.json` : les groupes, leur `id` et leur nombre d'élèves
 - `lab.json` : les subnets et les machines d'un lab
 
 L'`id` d'un groupe, d'un subnet ou d'une machine ne doit pas changer une fois déployé : les adresses et les VLAN en dépendent.
 
-Le `role` d'une machine (`web`, `dc`, `sql`) correspond à ses groupes Ansible dans `ansible/lab_roles.json`.
+Le `role` d'une machine (`web`, `dc`, `sql`) correspond à ses groupes Ansible dans `lab_roles.json`.
 
 ## Qui fait quoi
 
@@ -43,7 +43,7 @@ Seule la bordure est sur le trunk. Les routeurs de lab ont une carte réseau par
 
 - `ovftool` et un client `ssh` sur la machine qui lance Terraform
 - ESXi : SSH activé. Terraform essaie ta clé (`/etc/ssh/keys-root/authorized_keys`), puis `esxi.password` de `secrets.enc.yaml`
-- À adapter : `border.wan_address`, `wan_gateway` et `admin_password` (compte admin des machines Linux et Windows) dans `lab.json`, `datastore` dans `esxi/*/variables.auto.tfvars`, `templates` dans `proxmox/02-vms/variables.auto.tfvars`
+- À adapter : `border.wan_address`, `wan_gateway` et `admin_password` (compte admin des machines Linux et Windows) dans `scenarios/<nom>/lab.json`, `datastore` dans `esxi/*/variables.auto.tfvars`, `templates` dans `proxmox/02-vms/variables.auto.tfvars`
 
 Les commandes suivantes se lancent depuis `Deploy/`. Chacune déchiffre les secrets dans un fichier temporaire, comme dans le `Readme.md`.
 
@@ -90,27 +90,7 @@ Sur Proxmox, seule la première carte réseau d'une machine reçoit une IP.
 
 ## Configuration du réseau et du VPN
 
-1. Générer l'inventaire, après chaque `apply` (remplacer `esxi/03-vms` et `lab-esxi` par `proxmox/02-vms` et `lab-proxmox` sur Proxmox) :
-
-```bash
-terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab inventory --roles-file ansible/lab_roles.json --output ansible/inventory/lab-esxi.json
-```
-
-Chaque génération remplace tous les `*.json` de `group_vars` et `host_vars`, et ne touche pas aux fichiers YAML écrits à la main. Ansible ne charge qu'un fichier par nom : un même groupe ne peut pas avoir à la fois un `.yaml` et un `.json`. ESXi et Proxmox partagent ce dossier : régénère l'inventaire quand tu passes de l'un à l'autre.
-
-2. Générer un profil par élève. Relancer la commande conserve les clés existantes, ajoute les nouveaux élèves et révoque ceux qui ont été retirés de `groups.json`. Les profils sont dans `Wireguard/lab/peers/<groupe>/`.
-
-```bash
-uv run --project ../cyberlab cyberlab lab-vpn --groups-file Terraform/lab-config/groups.json --endpoint <IP_WAN_BORDURE> --output-dir ../Wireguard/lab
-```
-
-3. Configurer la bordure, puis les routeurs de lab :
-
-```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory/lab-esxi.json ansible/playbooks/lab_network.yaml -e "@../Wireguard/lab/server/vars.json"
-```
-
-Les routeurs de lab ne sont joignables qu'à travers la bordure, et tant que ce playbook n'a pas configuré ses sous-interfaces. L'authentification se fait par clé SSH, donc ta clé doit être chargée dans ton agent.
+Voir l'étape « Populate VMs » de [Deployment.md](../Deployment.md).
 
 ## État actuel
 

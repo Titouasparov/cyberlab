@@ -4,7 +4,9 @@ variables {
     bravo = { id = 2, students = 3 }
   }
   lab = {
-    border          = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+    admin_user = "admin-test"
+    admin_password = "default-test"
+    border = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
     ssh_public_keys = ["ssh-ed25519 AAAATEST cle-test"]
     subnets = {
       dmz   = { id = 20, dhcp = { start = 100, stop = 200 } }
@@ -56,6 +58,78 @@ run "expands_addressing" {
 }
 
 # A router on the trunk could reach the VLANs of the other groups
+run "password_of_a_machine_replaces_the_default" {
+  command = apply
+  variables {
+    lab = {
+      admin_user = "admin-test"
+      admin_password  = "default-test"
+      border          = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys = []
+      subnets         = { dmz = { id = 20 } }
+      machines = {
+        web = { id = 10, os = "linux", template = "ubuntu", interfaces = [{ subnet = "dmz", host = 10 }] }
+        db  = { id = 11, os = "linux", template = "ubuntu", admin_password = "own-test", interfaces = [{ subnet = "dmz", host = 11 }] }
+      }
+    }
+  }
+
+  assert {
+    condition     = output.facts.vms["alpha/web"].admin_password == "default-test" && output.facts.vms["alpha/db"].admin_password == "own-test"
+    error_message = "Wrong machine password"
+  }
+  assert {
+    condition     = output.facts.vms["border"].admin_password == null
+    error_message = "VyOS has no admin password"
+  }
+  assert {
+    condition     = output.facts.admin_user == "admin-test"
+    error_message = "Wrong admin user"
+  }
+}
+
+run "exposes_the_vpn_addressing" {
+  command = apply
+
+  assert {
+    condition     = output.facts.vpn.groups["bravo"].subnet == "172.16.2.0/24" && output.facts.vpn.groups["bravo"].allowed_ips == "10.20.0.0/16"
+    error_message = "Wrong VPN range for bravo"
+  }
+  assert {
+    condition     = output.facts.vpn.groups["bravo"].addresses == ["172.16.2.1/32", "172.16.2.2/32", "172.16.2.3/32"]
+    error_message = "Expected one VPN address per student"
+  }
+}
+
+run "one_vpn_address_per_admin" {
+  command = apply
+  variables {
+    lab = {
+      admin_user = "admin-test"
+      admin_password  = "default-test"
+      vpn_admins      = 3
+      border          = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys = []
+      subnets         = { dmz = { id = 20 } }
+      machines        = {}
+    }
+  }
+
+  assert {
+    condition     = output.facts.vpn.admin_addresses == ["172.16.0.2/32", "172.16.0.3/32", "172.16.0.4/32"]
+    error_message = "Wrong admin addresses"
+  }
+}
+
+run "one_vpn_admin_by_default" {
+  command = apply
+
+  assert {
+    condition     = output.facts.vpn.admin_addresses == ["172.16.0.2/32"]
+    error_message = "Expected one admin by default"
+  }
+}
+
 run "only_the_border_uses_the_trunk" {
   command = apply
 
@@ -99,7 +173,9 @@ run "bootstrap_does_not_depend_on_groups_or_subnets" {
       charlie = { id = 3, students = 1 }
     }
     lab = {
-      border          = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      admin_user = "admin-test"
+      admin_password = "default-test"
+      border = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
       ssh_public_keys = ["ssh-ed25519 AAAATEST cle-test"]
       subnets = {
         dmz   = { id = 20, dhcp = { start = 100, stop = 200 } }
@@ -135,6 +211,22 @@ run "rejects_duplicate_group_ids" {
   expect_failures = [var.groups]
 }
 
+run "rejects_firewall_on_unknown_subnet" {
+  command = plan
+  variables {
+    lab = {
+      admin_user = "admin-test"
+      admin_password = "default-test"
+      border = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys = []
+      firewall        = { student_subnets = ["nope"] }
+      subnets         = { dmz = { id = 20 } }
+      machines        = {}
+    }
+  }
+  expect_failures = [var.lab]
+}
+
 run "rejects_too_many_students" {
   command = plan
   variables {
@@ -149,7 +241,9 @@ run "rejects_unknown_subnet" {
   command = plan
   variables {
     lab = {
-      border          = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      admin_user = "admin-test"
+      admin_password = "default-test"
+      border = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
       ssh_public_keys = []
       subnets         = { dmz = { id = 20 } }
       machines = {

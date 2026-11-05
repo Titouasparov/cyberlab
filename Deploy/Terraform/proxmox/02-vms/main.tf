@@ -23,11 +23,11 @@ module "topology" {
   source = "../../modules/topology"
 
   lab    = local.lab_with_wan
-  groups = jsondecode(file("${path.root}/../../lab-config/groups.json"))
+  groups = jsondecode(file("${path.root}/../../../scenarios/${var.scenario}/groups.json"))
 }
 
 locals {
-  lab = jsondecode(file("${path.root}/../../lab-config/lab.json"))
+  lab = jsondecode(file("${path.root}/../../../scenarios/${var.scenario}/lab.json"))
 
   # Two borders can share a LAN when the same lab also runs on ESXi
   lab_with_wan = merge(local.lab, {
@@ -68,7 +68,7 @@ module "vyos" {
   network_interfaces = local.network_interfaces[each.key]
 
   # The addresses are set by the VyOS commands
-  user_data_path = "../../lab-config/cloud-init/vyos-user-data.yaml.tftpl"
+  user_data_path = "../../cloud-init/vyos-user-data.yaml.tftpl"
   template_vars  = { commands = each.value.commands }
 
   snippets_datastore   = var.snippets_datastore
@@ -91,8 +91,8 @@ module "linux" {
   dns                = local.lab.dns
   network_interfaces = local.network_interfaces[each.key]
 
-  admin_user     = var.linux_admin_user
-  admin_password = local.lab.admin_password
+  admin_user     = local.lab.admin_user
+  admin_password = each.value.admin_password
   ssh_keys       = local.lab.ssh_public_keys
 
   snippets_datastore   = var.snippets_datastore
@@ -116,8 +116,8 @@ module "windows" {
   dns                = local.lab.dns
   network_interfaces = local.network_interfaces[each.key]
 
-  admin_username = var.windows_admin_user
-  admin_password = local.lab.admin_password
+  admin_username = local.lab.admin_user
+  admin_password = each.value.admin_password
 
   snippets_datastore   = var.snippets_datastore
   cloud_init_datastore = var.cloud_init_datastore

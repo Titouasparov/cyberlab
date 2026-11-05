@@ -1,3 +1,8 @@
+variable "scenario" {
+  description = "Folder in Deploy/scenarios holding lab.json and groups.json"
+  type        = string
+}
+
 variable "esxi" {
   type = object({
     esxi_host = string
@@ -25,14 +30,4 @@ variable "wan_network" {
 variable "trunk_portgroup" {
   type    = string
   default = "lab-trunk"
-}
-
-variable "linux_admin_user" {
-  type    = string
-  default = "ubuntu"
-}
-
-variable "windows_admin_user" {
-  type    = string
-  default = "Admin"
 }

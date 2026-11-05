@@ -3,8 +3,6 @@ import json
 from pathlib import Path
 import sys
 
-from cyberlab.modules.lab_vpn import ADMIN_SUBNET, student_subnet
-
 # Everything behind the border goes out through its WAN
 NAT_SOURCES = ["10.0.0.0/8"]
 
@@ -27,7 +25,7 @@ def setup_parser(parser):
         "--output",
         dest="output",
         required=True,
-        help="Inventory to write. The generated variables go to group_vars and host_vars next to it",
+        help="Inventory to write. The generated variables go to group_vars and host_vars next to it, as JSON: the YAML files there are left untouched",
     )
 
 
@@ -63,12 +61,12 @@ def border_vars(facts):
             for net in transits
         ],
         "vyos_nat_sources": NAT_SOURCES,
-        "vyos_firewall_vpn_admin_subnet": ADMIN_SUBNET,
+        "vyos_firewall_vpn_admin_subnet": facts["vpn"]["admin_subnet"],
         "vyos_firewall_groups": [
             {
                 "name": net["group"],
                 "interface": f"eth1.{net['vlan']}",
-                "vpn_subnet": student_subnet(net["group_id"]),
+                "vpn_subnet": facts["vpn"]["groups"][net["group"]]["subnet"],
             }
             for net in transits
         ],
@@ -79,7 +77,6 @@ def router_vars(vm, facts):
     """vyos_base variables of a group router. The NIC order gives the interface name."""
     interfaces = {}
     firewall_subnets = []
-    transit = facts["networks"][f"{vm['group']}/transit"]
     for index, nic in enumerate(vm["nics"]):
         net = facts["networks"][nic["network"]]
         if net["subnet"] != "transit":
@@ -102,8 +99,12 @@ def router_vars(vm, facts):
     return {
         "vyos_interfaces_l3": interfaces,
         "vyos_firewall_subnets": firewall_subnets,
-        "vyos_firewall_vpn_subnet": student_subnet(transit["group_id"]),
-        "vyos_firewall_vpn_admin_subnet": ADMIN_SUBNET,
+        "vyos_firewall_student_subnets": facts["firewall"]["student_subnets"],
+        "vyos_firewall_subnet_flows": [
+            {"from": flow["from"], "to": flow["to"]} for flow in facts["firewall"]["subnet_flows"]
+        ],
+        "vyos_firewall_vpn_subnet": facts["vpn"]["groups"][vm["group"]]["subnet"],
+        "vyos_firewall_vpn_admin_subnet": facts["vpn"]["admin_subnet"],
         "vyos_firewall_machines": sorted(
             str(ipaddress.ip_interface(nic["address"]).ip)
             for other in facts["vms"].values()
@@ -139,9 +140,8 @@ def build_inventory(facts, roles):
             add_to_group("vyos", name)
             add_to_group("lab_routers", name)
         else:
+            host_vars[name] = {"ansible_user": facts["admin_user"], "ansible_password": vm["admin_password"]}
             add_to_group(f"{vm['os']}_hosts", name)
-            # Separate from <os>_hosts: Ansible loads only one file per group, and that one is in YAML
-            add_to_group(f"lab_{vm['os']}", name)
             if vm["role"]:
                 for group in roles[vm["role"]]:
                     add_to_group(group, name)
@@ -155,12 +155,6 @@ def build_inventory(facts, roles):
     group_vars = {
         # libssh and paramiko both read this variable
         "lab_routers": {"ansible_paramiko_proxy_command": proxy_command},
-        # What Terraform gave the machines, by Ansible group. They are reached through the admin VPN
-        "lab_linux": {
-            **facts["credentials"]["lab_linux"],
-            "ansible_ssh_common_args": "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
-        },
-        "lab_windows": facts["credentials"]["lab_windows"],
     }
     return {"all": {"hosts": hosts, "children": groups}}, group_vars, host_vars
 
@@ -180,8 +174,8 @@ def run(args):
     roles = json.loads(Path(args.roles_file).read_text())
     facts = json.loads(raw_facts)
 
-    if "credentials" not in facts:
-        print("Error: no credentials in the facts, run terraform apply first", file=sys.stderr)
+    if "admin_user" not in facts or "vpn" not in facts:
+        print("Error: the facts are outdated, run terraform apply first", file=sys.stderr)
         sys.exit(1)
 
     try:
@@ -191,6 +185,7 @@ def run(args):
         sys.exit(1)
 
     output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(inventory, indent=2) + "\n")
     write_vars(output.parent / "group_vars", group_vars)
     write_vars(output.parent / "host_vars", host_vars)
