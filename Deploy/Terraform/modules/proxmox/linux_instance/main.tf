@@ -18,7 +18,7 @@ locals {
     admin_user     = var.admin_user
     admin_password = var.admin_password
     ssh_keys       = var.ssh_keys
-    ip_address     = var.ip_address
+    nic = var.nics
     gateway        = var.gateway
   }, var.template_vars)
 }
@@ -94,13 +94,14 @@ resource "proxmox_virtual_environment_vm" "linux_vm" {
       servers = var.dns
     }
 
+
     # If user_data_file_id is not set
     dynamic "ip_config" {
-      for_each = local.use_network_data ? [] : [1]
+      for_each = local.use_network_data ? [] : var.nics
       content {
         ipv4 {
-          address = var.ip_address
-          gateway = var.ip_address == "dhcp" ? null : var.gateway
+          address = ip_config.value.address == "dhcp" ? null : ip_config.value.address
+          gateway = ip_config.key == 0 && ip_config.value != "dhcp" ? var.gateway : null
         }
       }
     }

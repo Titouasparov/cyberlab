@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 
@@ -115,8 +116,14 @@ def run(args):
         # A profile can only be kept if its private key is still available
         if existing and existing["allowed_ip"] == address and conf_path.exists():
             peers.append(existing)
+            # The border address can change between two deployments
+            conf = conf_path.read_text()
+            write_private(
+                conf_path,
+                re.sub(r"(?m)^Endpoint = .*$", f"Endpoint = {args.endpoint}:{endpoint_port}", conf),
+            )
             continue
-
+        
         client_priv, client_pub = generate_wireguard_keypair()
         created += 1
         peers.append(

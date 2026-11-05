@@ -12,5 +12,9 @@
   "workstation": [
     "cyberlab_domain_members",
     "workstations"
+  ],
+  "dev": [
+    "cyberlab_domain_members",
+    "dev_servers"
   ]
 }

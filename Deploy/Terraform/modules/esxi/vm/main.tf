@@ -81,10 +81,9 @@ locals {
     name      = var.name
     template  = var.template
     datastore = var.datastore
-    # Same as the packer builds. The OVA says efi, but the imported templates end up in bios
+    # need to specify the firmware because the template is BIOS and the VM is EFI, otherwise it boots to the EFI boot manager
     firmware = var.os == "vyos" ? "bios" : "efi"
-    # The import also turns the guest OS of the Linux template into "other": with it, Ubuntu stops
-    # at the EFI boot manager or comes up without its cloud-init config
+    # set the guest os because the template is linux and the VM is windows, otherwise it boots to the EFI boot manager
     guest_os  = var.os == "linux" ? "ubuntu-64" : null
     cpus      = var.cpus
     memory    = var.memory

@@ -30,8 +30,8 @@ variable "groups" {
 variable "lab" {
   description = "Lab definition, identical for each group (lab.json)"
   type = object({
-    admin_user     = string
-    admin_password = string
+    default_admin_user     = string
+    default_admin_password = string
     # Number of administrator profiles on the VPN
     vpn_admins = optional(number, 1)
     border = object({

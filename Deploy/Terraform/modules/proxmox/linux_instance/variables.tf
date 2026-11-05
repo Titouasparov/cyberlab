@@ -47,10 +47,13 @@ variable "network_interfaces" {
   default = {}
 }
 
-variable "ip_address" {
-  description = "IP address to assign to the VM"
-  type        = string
-  default     = "dhcp"
+variable "nics" {
+  description = "Network interfaces configuration"
+  type = list(object({
+    network = string
+    address = optional(string, "dhcp")
+  }))
+  default = []
 }
 
 variable "dns" {

@@ -93,6 +93,7 @@ source "proxmox-iso" "base-windows" {
   winrm_username = "Administrator"
   winrm_password = var.admin_password
   winrm_use_ssl  = false
+  winrm_use_ntlm = true
   winrm_insecure = true
   winrm_timeout  = var.winrm_timeout
   winrm_host     = var.build_ip
@@ -146,6 +147,7 @@ source "vmware-iso" "base-windows" {
   winrm_username = "Administrator"
   winrm_password = var.admin_password
   winrm_use_ssl  = false
+  winrm_use_ntlm = true
   winrm_insecure = true
   winrm_timeout  = var.winrm_timeout
   winrm_host     = var.build_ip
