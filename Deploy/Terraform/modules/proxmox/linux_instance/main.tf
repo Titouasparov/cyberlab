@@ -100,8 +100,8 @@ resource "proxmox_virtual_environment_vm" "linux_vm" {
       for_each = local.use_network_data ? [] : var.nics
       content {
         ipv4 {
-          address = ip_config.value.address == "dhcp" ? null : ip_config.value.address
-          gateway = ip_config.key == 0 && ip_config.value != "dhcp" ? var.gateway : null
+          address = ip_config.value.address
+          gateway = ip_config.key == 0 && ip_config.value.address != "dhcp" ? var.gateway : null
         }
       }
     }

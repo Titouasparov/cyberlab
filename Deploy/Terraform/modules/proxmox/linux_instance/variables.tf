@@ -50,10 +50,10 @@ variable "network_interfaces" {
 variable "nics" {
   description = "Network interfaces configuration"
   type = list(object({
-    network = string
+    network = optional(string)
     address = optional(string, "dhcp")
   }))
-  default = []
+  default = [{}]
 }
 
 variable "dns" {

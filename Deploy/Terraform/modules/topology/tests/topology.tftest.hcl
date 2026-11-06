@@ -4,8 +4,8 @@ variables {
     bravo = { id = 2, students = 3 }
   }
   lab = {
-    admin_user = "admin-test"
-    admin_password = "default-test"
+    default_admin_user = "admin-test"
+    default_admin_password = "default-test"
     border = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
     ssh_public_keys = ["ssh-ed25519 AAAATEST cle-test"]
     subnets = {
@@ -62,8 +62,8 @@ run "password_of_a_machine_replaces_the_default" {
   command = apply
   variables {
     lab = {
-      admin_user = "admin-test"
-      admin_password  = "default-test"
+      default_admin_user = "admin-test"
+      default_admin_password  = "default-test"
       border          = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
       ssh_public_keys = []
       subnets         = { dmz = { id = 20 } }
@@ -105,8 +105,8 @@ run "one_vpn_address_per_admin" {
   command = apply
   variables {
     lab = {
-      admin_user = "admin-test"
-      admin_password  = "default-test"
+      default_admin_user = "admin-test"
+      default_admin_password  = "default-test"
       vpn_admins      = 3
       border          = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
       ssh_public_keys = []
@@ -173,8 +173,8 @@ run "bootstrap_does_not_depend_on_groups_or_subnets" {
       charlie = { id = 3, students = 1 }
     }
     lab = {
-      admin_user = "admin-test"
-      admin_password = "default-test"
+      default_admin_user = "admin-test"
+      default_admin_password = "default-test"
       border = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
       ssh_public_keys = ["ssh-ed25519 AAAATEST cle-test"]
       subnets = {
@@ -215,8 +215,8 @@ run "rejects_firewall_on_unknown_subnet" {
   command = plan
   variables {
     lab = {
-      admin_user = "admin-test"
-      admin_password = "default-test"
+      default_admin_user = "admin-test"
+      default_admin_password = "default-test"
       border = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
       ssh_public_keys = []
       firewall        = { student_subnets = ["nope"] }
@@ -241,8 +241,8 @@ run "rejects_unknown_subnet" {
   command = plan
   variables {
     lab = {
-      admin_user = "admin-test"
-      admin_password = "default-test"
+      default_admin_user = "admin-test"
+      default_admin_password = "default-test"
       border = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
       ssh_public_keys = []
       subnets         = { dmz = { id = 20 } }
