@@ -1,0 +1,36 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Change the Admninistrator's account password
+- name: Reset built in Administrator's password
+  ansible.windows.win_user:
+    name: Administrator
+    password: "{{ domain_password }}"
+    state: present
+
+- name: Reboot
+  ansible.windows.win_reboot:
+    msg: "Restarting"
+
+
+# 2. Promote Domain Controller
+- name: Create domain
+  microsoft.ad.domain:
+    dns_domain_name: '{{domain_name}}'
+    safe_mode_password: '{{domain_password}}'
+    reboot: false
+  register: ad_promotion
+
+# Reboot
+- name: Reboot
+  ansible.windows.win_reboot:
+    msg: "Restarting"
+  when: ad_promotion.reboot_required
+
+# The AD services take a while to answer after the reboot
+- name: Wait for Active Directory
+  ansible.windows.win_shell: Get-ADDomain | Out-Null
+  register: ad_ready
+  until: ad_ready.rc == 0
+  retries: 30
+  delay: 20
+  changed_when: false

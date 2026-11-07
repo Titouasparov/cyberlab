@@ -4,59 +4,15 @@
 
   tasks:
 
-    # Change the Admninistrator's account password
-    - name: Reset built in Administrator's password
-      ansible.windows.win_user:
-        name: Administrator
-        password: "{{ domain_password }}"
-        state: present
-    
-    - name: Reboot
-      ansible.windows.win_reboot:
-        msg: "Restarting"
+    - name: Create the domain
+      ansible.builtin.import_role:
+        name: ad_domain
 
+    - name: Populate the domain
+      ansible.builtin.import_role:
+        name: ad_populate
 
-    # 2. Promote Domain Controller
-    - name: Create domain
-      microsoft.ad.domain:
-        dns_domain_name: '{{domain_name}}'
-        safe_mode_password: '{{domain_password}}'
-        reboot: false
-      register: ad_promotion
-
-    # Reboot
-    - name: Reboot
-      ansible.windows.win_reboot:
-        msg: "Restarting"
-      when: ad_promotion.reboot_required
-
-    # The AD services take a while to answer after the reboot
-    - name: Wait for Active Directory
-      ansible.windows.win_shell: Get-ADDomain | Out-Null
-      register: ad_ready
-      until: ad_ready.rc == 0
-      retries: 30
-      delay: 20
-      changed_when: false
-
-    # Import custom scripts
-    - name: Copy custom AD scripts
-      ansible.windows.win_copy:
-        src: "{{ playbook_dir }}/../files/ADCode"
-        dest: '{{ad_scripts_path}}'
-    
-    - name: Run populating scripts
-      ansible.windows.win_shell: |
-        $BasePath = "C:\Users\{{ ansible_user }}\Documents\ADCode"
-        Import-Module "$BasePath\Modules\randomAD\randomAD.psm1"
-        genAD -FromJson "$BasePath\log\out.json"
-
-    # After the scripts: its password only meets the password policy they set
-    - name: Create the SQL Server service account
-      microsoft.ad.user:
-        name: "{{ mssql_service_account }}"
-        password: "{{ mssql_service_password }}"
-        password_never_expires: true
-        enabled: true
-        state: present
-      no_log: true
+    # After the scripts: they create the groups allowed to retrieve the passwords
+    - name: Group managed service accounts
+      ansible.builtin.include_role:
+        name: ad_gmsa

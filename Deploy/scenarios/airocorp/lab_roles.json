@@ -6,15 +6,15 @@
     "domain_controllers"
   ],
   "sql": [
-    "cyberlab_domain_members",
+    "airocorp_domain_members",
     "mssql_servers"
   ],
   "workstation": [
-    "cyberlab_domain_members",
+    "airocorp_domain_members",
     "workstations"
   ],
   "dev": [
-    "cyberlab_domain_members",
+    "airocorp_domain_members",
     "dev_servers"
   ]
 }

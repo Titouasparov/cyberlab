@@ -2,131 +2,16 @@
 - name: Download and Install Microsoft SQL Server 2022
   hosts: mssql_servers
   vars:
-    iso_url: "https://download.microsoft.com/download/3/8/d/38de7036-2433-4207-8eae-06e247e17b25/SQLServer2022-x64-ENU-Dev.iso"
-    iso_path: "C:\\Windows\\Temp\\SQLServer2022-x64-ENU-Dev.iso"
-    instance_name: "MSSQLSERVER"
-    sa_password: "YourStrongPassword123!"
-    task_name: "InstallSQLWithService"
+    lab_group: "{{ group_names | select('match', '^group_') | first }}"
+    lab_dc: "{{ groups['domain_controllers'] | intersect(groups[lab_group]) | first }}"
 
   tasks:
-    - name: Check if SQL Server is installed
-      ansible.windows.win_service_info:
-        name: "{{ instance_name }}"
-      register: mssql_service
+    # SQL Server runs under a gMSA: this server must be able to retrieve its password first
+    - name: Group managed service accounts
+      ansible.builtin.include_role:
+        name: ad_gmsa
+        tasks_from: member
 
     - name: Install SQL Server
-      when: not mssql_service.exists
-      block:
-        - name: 1. Download SQL Server 2022 ISO to the target
-          ansible.windows.win_get_url:
-            url: "{{ iso_url }}"
-            dest: "{{ iso_path }}"
-
-        - name: 2. Mount the downloaded ISO image
-          community.windows.win_disk_image:
-            image_path: "{{ iso_path }}"
-            state: present
-          register: disk_image_result
-
-        - name: 3. Dynamically retrieve the virtual drive letter
-          ansible.builtin.raw: "(Get-DiskImage -ImagePath '{{ iso_path }}' | Get-Volume).DriveLetter"
-          register: drive_letter_raw
-          changed_when: false
-
-        - name: 4. Set drive letter fact and validate path
-          ansible.builtin.set_fact:
-            sql_drive: "{{ drive_letter_raw.stdout | trim }}"
-      
-        - name: 5. Check if setup.exe exists on the drive
-          ansible.windows.win_stat:
-            path: "{{ sql_drive }}:\\setup.exe"
-          register: setup_file
-
-        - name: Fail if setup.exe is missing
-          ansible.builtin.fail:
-            msg: "setup.exe could not be found on drive {{ sql_drive }}:"
-          when: not setup_file.stat.exists
-
-        - name: 6. Create scheduled task to run installation as SYSTEM
-          community.windows.win_scheduled_task:
-            name: "{{ task_name }}"
-            description: "Automated SQL Server 2022 installation"
-            actions:
-              - path: "{{ sql_drive }}:\\setup.exe"
-                arguments: >-
-                  /Q
-                  /ACTION=Install
-                  /IACCEPTSQLSERVERLICENSETERMS
-                  /FEATURES=SQLENGINE
-                  /INSTANCENAME={{ instance_name }}
-                  /SQLSYSADMINACCOUNTS="BUILTIN\Administrators"
-                  /SECURITYMODE=SQL
-                  /SAPWD="{{ sa_password }}"
-                  /TCPENABLED=1
-                  /SQLSVCACCOUNT="{{ domain_name.split('.')[0] }}\{{ mssql_service_account }}"
-                  /SQLSVCPASSWORD="{{ mssql_service_password }}"
-                  /SQLSVCINSTANTFILEINIT=True
-                  /UPDATEENABLED=0
-                  /SQLCOLLATION=Latin1_General_CI_AS
-            username: SYSTEM
-            run_level: highest
-            state: present
-            enabled: true
-
-        - name: Run the installation scheduled task
-          ansible.windows.win_shell: "Start-ScheduledTask -TaskName '{{ task_name }}'"
-
-        - name: Wait for SQL Server installation to complete
-          ansible.windows.win_shell: |
-            while ((Get-ScheduledTask -TaskName "{{ task_name }}").State -eq 'Running') {
-                Start-Sleep -Seconds 10
-            }
-          changed_when: false
-
-        - name: Retrieve final task exit code
-          ansible.windows.win_shell: "(Get-ScheduledTaskInfo -TaskName '{{ task_name }}').LastTaskResult"
-          register: task_exit_code
-          changed_when: false
-
-        - name: Display exit code
-          ansible.builtin.debug:
-            msg: "SQL installation exit code: {{ task_exit_code.stdout | trim }}"
-
-        - name: Display installation logs on failure
-          ansible.windows.win_shell: |
-            Get-Content "C:\Program Files\Microsoft SQL Server\160\Setup Bootstrap\Log\Summary.txt" -Tail 40
-          when: (task_exit_code.stdout | trim | int) not in [0, 3010]
-          register: setup_logs
-
-        - name: Fail if exit code indicates an error
-          ansible.builtin.fail:
-            msg: "SQL installation failed. Exit code: {{ task_exit_code.stdout | trim }}"
-          when: (task_exit_code.stdout | trim | int) not in [0, 3010]
-
-      always:
-        - name: Cleanup - Remove temporary scheduled task
-          community.windows.win_scheduled_task:
-            name: "{{ task_name }}"
-            state: absent
-
-        - name: Cleanup - Unmount ISO image
-          community.windows.win_disk_image:
-            image_path: "{{ iso_path }}"
-            state: absent
-          ignore_errors: true
-
-        - name: Cleanup - Delete downloaded ISO to free up disk space
-          ansible.windows.win_file:
-            path: "{{ iso_path }}"
-            state: absent
-          ignore_errors: true
-
-    - name: Open the firewall for SQL Server
-      community.windows.win_firewall_rule:
-        name: "Lab - SQL Server"
-        localport: 1433
-        action: allow
-        direction: in
-        protocol: tcp
-        state: present
-        enabled: true
+      ansible.builtin.import_role:
+        name: mssql

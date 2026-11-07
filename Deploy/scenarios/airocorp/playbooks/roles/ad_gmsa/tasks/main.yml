@@ -1,0 +1,31 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Runs on the domain controller, once the allowed groups exist
+- name: Create the KDS root key used by the gMSAs
+  ansible.windows.win_powershell:
+    script: |
+      if (Get-KdsRootKey) {
+          $Ansible.Changed = $false
+      } else {
+          # Dated 10 hours back so that it can be used at once. Lab only: a production domain waits for the replication
+          Add-KdsRootKey -EffectiveTime ((Get-Date).AddHours(-10)) | Out-Null
+      }
+  when: gmsa_accounts | length > 0
+
+- name: Create the gMSAs
+  microsoft.ad.service_account:
+    name: "{{ gmsa.name }}"
+    path: "{{ gmsa.path }}"
+    # Required to create a gMSA
+    dns_hostname: "{{ gmsa.name }}.{{ domain_name }}"
+    allowed_to_retrieve_password:
+      set: "{{ [gmsa.hosts_ad_group] + gmsa.allowed_groups | default([]) }}"
+    enabled: true
+    domain_username: "{{ domain_username }}"
+    domain_password: "{{ domain_password }}"
+    state: present
+  loop: "{{ gmsa_accounts }}"
+  loop_control:
+    loop_var: gmsa
+    label: "{{ gmsa.name }}"
+  no_log: true

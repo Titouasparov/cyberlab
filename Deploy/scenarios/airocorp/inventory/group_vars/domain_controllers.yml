@@ -1,4 +1,5 @@
-domain_name: "cyberlab.local"
-domain_password: "Cy83rc0rp!D0m@inAdmin2027!"
+ad_src_scripts_path: "{{ playbook_dir }}/../../../../../ADCode"
+ad_dst_scripts_path: "C:/Users/{{ansible_user}}/Documents/"
 
-ad_scripts_path: "C:/Users/{{ansible_user}}/Documents/"
+AD_json_data: "{{ playbook_dir }}/../ad.json"
+AD_json_data_dst: "C:/Users/{{ansible_user}}/Documents/ADCode/log/out.json"

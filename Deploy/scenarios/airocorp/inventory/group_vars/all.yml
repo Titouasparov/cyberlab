@@ -1,2 +1,12 @@
-mssql_service_account: sql_svc
-mssql_service_password: "SqlSvcAccountPassword"
+domain_name: "airocorp.local"
+domain_dn: "DC={{ domain_name.split('.') | join(',DC=') }}"
+domain_username: "Administrator"
+domain_password: "Cy83rc0rp!D0m@inAdmin2027!"
+
+# Group managed service accounts, created on the DC by the ad_gmsa role
+gmsa_accounts:
+  - name: sql_svc
+    path: "OU=Service Accounts,{{ domain_dn }}"
+    hosts_group: mssql_servers
+    hosts_ad_group: SG_SQL_Servers
+    allowed_groups: []

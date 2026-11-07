@@ -1,0 +1,92 @@
+{
+  "OUs": [
+    {
+      "path": "Departments",
+      "allowUsers": false
+    },
+    {
+      "path": "Departments/Engineering",
+      "allowUsers": true
+    },
+    {
+      "path": "Departments/Sales",
+      "allowUsers": true
+    },
+    {
+      "path": "Departments/Sales/Workstations",
+      "allowUsers": false
+    },
+    {
+      "path": "Departments/Marketing",
+      "allowUsers": true
+    },
+    {
+      "path": "Departments/HR",
+      "allowUsers": true
+    },
+    {
+      "path": "Departments/Finance",
+      "allowUsers": true
+    },
+    {
+      "path": "Departments/IT",
+      "allowUsers": true
+    },
+    {
+      "path": "Locations",
+      "allowUsers": false
+    },
+    {
+      "path": "Locations/Paris",
+      "allowUsers": true
+    },
+    {
+      "path": "Locations/Lyon",
+      "allowUsers": true
+    },
+    {
+      "path": "Locations/Remote",
+      "allowUsers": true
+    },
+    {
+      "path": "Service Accounts",
+      "allowUsers": false
+    },
+    {
+      "path": "Groups",
+      "allowUsers": false
+    },
+    {
+      "path": "Groups/Roles",
+      "allowUsers": false
+    },
+    {
+      "path": "Groups/Access",
+      "allowUsers": false
+    },
+    { 
+      "path": "Computers",              
+      "allowUsers": false 
+    },
+    { 
+      "path": "Computers/Workstations", 
+      "allowUsers": false 
+    },
+    { 
+      "path": "Computers/Servers",
+      "allowUsers": false 
+    },
+    {
+      "path": "Groups/Resources",
+      "allowUsers": false
+    },
+    {
+      "path": "Groups/Projects",
+      "allowUsers": false
+    },
+    {
+      "path": "Groups/Servers",
+      "allowUsers": false
+    }
+  ]
+}
