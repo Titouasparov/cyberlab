@@ -1,1 +1,1 @@
-computer_ou: "OU=Workstations,OU=Computers,DC=cyberlab,DC=local"
+computer_ou: "OU=Workstations,OU=Devices,DC=airocorp,DC=local"

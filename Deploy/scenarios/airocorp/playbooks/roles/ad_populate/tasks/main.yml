@@ -7,7 +7,7 @@
     dest: '{{ad_dst_scripts_path}}'
 
 # copy ad json data
-- name: Copy custom AD scripts
+- name: Copy custom AD data
   ansible.windows.win_copy:
     src: "{{ AD_json_data }}"
     dest: '{{AD_json_data_dst}}'
@@ -16,4 +16,4 @@
   ansible.windows.win_shell: |
     $BasePath = "C:\Users\{{ ansible_user }}\Documents\ADCode"
     Import-Module "$BasePath\Modules\randomAD\randomAD.psm1"
-    genAD -FromJson "$BasePath\log\out.json"
+    genAD -FromJson "$BasePath\log\out.json" -DomainName "{{ domain_name }}"

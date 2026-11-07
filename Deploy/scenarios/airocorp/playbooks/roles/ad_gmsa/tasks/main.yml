@@ -9,14 +9,21 @@
       } else {
           # Dated 10 hours back so that it can be used at once. Lab only: a production domain waits for the replication
           Add-KdsRootKey -EffectiveTime ((Get-Date).AddHours(-10)) | Out-Null
+          # Makes the KDS service reload its keys before the gMSAs are created
+          Restart-Service kdssvc
       }
   when: gmsa_accounts | length > 0
+  # Use the domain admin account instead:
+  become: true
+  become_method: runas
+  become_user: "{{ domain_username }}@{{ domain_name }}"
+  vars:
+    ansible_become_password: "{{ domain_password }}"
 
 - name: Create the gMSAs
   microsoft.ad.service_account:
     name: "{{ gmsa.name }}"
     path: "{{ gmsa.path }}"
-    # Required to create a gMSA
     dns_hostname: "{{ gmsa.name }}.{{ domain_name }}"
     allowed_to_retrieve_password:
       set: "{{ [gmsa.hosts_ad_group] + gmsa.allowed_groups | default([]) }}"
@@ -28,4 +35,37 @@
   loop_control:
     loop_var: gmsa
     label: "{{ gmsa.name }}"
-  no_log: true
+
+- name: Servers of this lab that run under a gMSA
+  ansible.builtin.set_fact:
+    gmsa_servers: "{{ gmsa_accounts | map(attribute='hosts_group') | map('extract', groups) | flatten | unique | intersect(groups[group_names | select('match', '^group_') | first]) }}"
+
+# Created before the domain join: the servers are already in the gMSA groups when they join,
+# so the reboot that follows the join gives them a Kerberos ticket that lists these groups
+- name: Create the computer accounts of these servers
+  microsoft.ad.computer:
+    identity: "{{ server }}"
+    name: "{{ server }}"
+    path: "{{ hostvars[server].computer_ou | default(omit) }}"
+    domain_username: "{{ domain_username }}"
+    domain_password: "{{ domain_password }}"
+    state: present
+  loop: "{{ gmsa_servers }}"
+  loop_control:
+    loop_var: server
+
+- name: Allow these servers to retrieve the gMSA passwords
+  microsoft.ad.group:
+    # Found by its name wherever it is: name alone only looks in the default container
+    identity: "{{ gmsa.hosts_ad_group }}"
+    members:
+      # Computer accounts end with $
+      add: "{{ groups[gmsa.hosts_group] | intersect(gmsa_servers) | map('regex_replace', '$', '$') | list }}"
+    domain_username: "{{ domain_username }}"
+    domain_password: "{{ domain_password }}"
+    state: present
+  loop: "{{ gmsa_accounts }}"
+  loop_control:
+    loop_var: gmsa
+    label: "{{ gmsa.hosts_ad_group }}"
+  when: groups[gmsa.hosts_group] | intersect(gmsa_servers) | length > 0

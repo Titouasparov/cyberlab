@@ -1,17 +1,8 @@
 ---
 - name: Download and Install Microsoft SQL Server 2022
   hosts: mssql_servers
-  vars:
-    lab_group: "{{ group_names | select('match', '^group_') | first }}"
-    lab_dc: "{{ groups['domain_controllers'] | intersect(groups[lab_group]) | first }}"
 
   tasks:
-    # SQL Server runs under a gMSA: this server must be able to retrieve its password first
-    - name: Group managed service accounts
-      ansible.builtin.include_role:
-        name: ad_gmsa
-        tasks_from: member
-
     - name: Install SQL Server
       ansible.builtin.import_role:
         name: mssql

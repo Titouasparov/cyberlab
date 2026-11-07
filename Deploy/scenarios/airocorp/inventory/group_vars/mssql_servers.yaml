@@ -1,2 +1,2 @@
-computer_ou: "OU=Servers,OU=Computers,DC=cyberlab,DC=local"
+computer_ou: "OU=Servers,OU=Devices,DC=airocorp,DC=local"
 mssql_service_account: sql_svc

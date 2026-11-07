@@ -65,15 +65,15 @@
       "allowUsers": false
     },
     { 
-      "path": "Computers",              
+      "path": "Devices",              
       "allowUsers": false 
     },
     { 
-      "path": "Computers/Workstations", 
+      "path": "Devices/Workstations", 
       "allowUsers": false 
     },
     { 
-      "path": "Computers/Servers",
+      "path": "Devices/Servers",
       "allowUsers": false 
     },
     {

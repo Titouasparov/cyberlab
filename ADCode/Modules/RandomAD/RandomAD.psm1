@@ -293,6 +293,7 @@ function GenAD {
             $acls = $_.acls.ForEach({[Acl]::new($_[0], $_[1], $_[2])})
         }
         $user = [User]::new($first, $last, $password,$acls)
+        $user.OU = $_.OU
         if (-not [String]::IsNullOrEmpty($_.userAccountControl)){$user.userAccountControl = $_.userAccountControl}
         $user
     })

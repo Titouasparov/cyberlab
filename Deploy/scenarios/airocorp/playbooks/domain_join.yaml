@@ -1,6 +1,6 @@
 ---
 - name: Join Windows machines to the Active Directory domain
-  hosts: cyberlab_domain_members
+  hosts: airocorp_domain_members
 
   vars:
     lab_group: "{{ group_names | select('match', '^group_') | first }}"

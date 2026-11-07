@@ -20,7 +20,7 @@ def setup_parser(parser):
     parser.add_argument(
         "--endpoint",
         dest="endpoint",
-        required=True,
+        required=False,
         help="Public IP or domain of the border VyOS",
     )
     parser.add_argument(
@@ -62,6 +62,10 @@ def run(args):
     """Generates one profile per student. Existing keys are kept, removed students are revoked."""
     raw_facts = sys.stdin.read() if args.facts == "-" else Path(args.facts).read_text()
     vpn = json.loads(raw_facts).get("vpn")
+    vms = json.loads(raw_facts).get("vms")
+    args.endpoint = list(filter(lambda x: x["address"] , vms["border"]["nics"]))[0]["address"].split("/")[0]
+
+
     if vpn is None or "admin_addresses" not in vpn:
         print("Error: the facts are outdated, run terraform apply first", file=sys.stderr)
         sys.exit(1)
@@ -71,6 +75,8 @@ def run(args):
     peers_dir = base_dir / "peers"
     server_dir.mkdir(parents=True, exist_ok=True)
     peers_dir.mkdir(parents=True, exist_ok=True)
+
+    
 
     vars_path = server_dir / "vars.json"
     server_priv = None
