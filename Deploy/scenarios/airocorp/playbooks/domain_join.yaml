@@ -2,16 +2,11 @@
 - name: Join Windows machines to the Active Directory domain
   hosts: airocorp_domain_members
 
-  vars:
-    lab_group: "{{ group_names | select('match', '^group_') | first }}"
-    lab_dc: "{{ groups['domain_controllers'] | intersect(groups[lab_group]) | first }}"
-
   tasks:
     - name: Configure dns 
       ansible.windows.win_dns_client:
         adapter_names: "*"
-        dns_servers:
-          - "{{ hostvars[lab_dc]['ansible_host'] }}"
+        dns_servers: "{{ lab_dcs | map('extract', hostvars, 'ansible_host') | list }}"
     - name: Join the Active Directory domain
       microsoft.ad.membership:
         dns_domain_name: "{{ domain_name }}"

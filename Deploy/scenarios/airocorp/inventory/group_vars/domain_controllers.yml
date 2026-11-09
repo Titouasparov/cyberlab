@@ -3,3 +3,16 @@ ad_dst_scripts_path: "C:/Users/{{ansible_user}}/Documents/"
 
 AD_json_data: "{{ playbook_dir }}/../ad.json"
 AD_json_data_dst: "C:/Users/{{ansible_user}}/Documents/ADCode/log/out.json"
+
+# Group managed service accounts, created on the DC by the ad_gmsa role
+gmsa_accounts:
+  - name: sql_svc
+    path: "OU=Service Accounts,{{ domain_dn }}"
+    allowed_groups: [SG_SQL_Servers]
+
+
+security_groups:
+  - name: SG_SQL_Servers
+    groups: [mssql_servers]
+    path: "OU=Servers,OU=Groups,{{ domain_dn }}"
+    hosts: []

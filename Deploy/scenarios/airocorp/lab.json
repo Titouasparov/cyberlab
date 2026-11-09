@@ -11,12 +11,15 @@
   "dns": [
     "1.1.1.1"
   ],
+
   "ssh_public_keys": [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO7ZFuqgbK1Do/2VjvydxQao/oTVz2hSN9GWIvpemIET cle-ansible"
   ],
+  
   "router": {
     "memory": 1024
   },
+
   "firewall": {
     "student_subnets": [
       "dmz"
@@ -29,6 +32,11 @@
     ]
   },
   "subnets": {
+    "management":{
+      "id":10,
+      "management":true,
+      "only_for_groups":["alpha"]
+    },
     "dmz": {
       "id": 20,
       "dhcp": {
@@ -45,6 +53,19 @@
     }
   },
   "machines": {
+    "mgmt01":{
+      "id":9,
+      "os":"windows",
+      "template":"winEnterprise",
+      "interfaces":[
+        {
+          "subnet":"management",
+          "host":10
+        }
+      ],
+      "role":"management",
+      "only_for_groups":["alpha"]
+    },
     "dmz01": {
       "id": 10,
       "os": "linux",

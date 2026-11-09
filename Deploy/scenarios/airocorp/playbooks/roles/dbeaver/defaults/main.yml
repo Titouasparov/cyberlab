@@ -1,0 +1,23 @@
+#SPDX-License-Identifier: MIT-0
+---
+dbeaver_url: https://dbeaver.io/files/dbeaver-ce-latest-x86_64-setup.exe
+dbeaver_installer: C:\Windows\Temp\dbeaver-setup.exe
+
+# DBeaver downloads its drivers on the first connection: the jar is fetched during the
+# deployment, the internet is closed afterwards
+dbeaver_jdbc_url: https://repo1.maven.org/maven2/com/microsoft/sqlserver/mssql-jdbc/12.8.1.jre11/mssql-jdbc-12.8.1.jre11.jar
+dbeaver_jdbc_path: C:\ProgramData\DBeaver\mssql-jdbc.jar
+dbeaver_driver_id: mssql_lab
+
+# The configuration is written in the profile of an AD account: the role logs on as this
+# user once to find (and, on the first run, create) the profile folder
+#   dbeaver_profile_user:     AD account (sAMAccountName)
+#   dbeaver_profile_password: its password
+
+# Saved connection (SQL authentication), to set:
+#   dbeaver_sql_host: FQDN of the SQL Server
+#   dbeaver_user:     SQL login
+#   dbeaver_password: its password
+dbeaver_sql_port: 1433
+dbeaver_sql_database: master
+dbeaver_domain: "{{ domain_name.split('.')[0] | upper }}"

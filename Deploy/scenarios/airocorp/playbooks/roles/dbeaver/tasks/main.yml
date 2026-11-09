@@ -1,0 +1,80 @@
+#SPDX-License-Identifier: MIT-0
+---
+- name: Download DBeaver
+  ansible.windows.win_get_url:
+    url: "{{ dbeaver_url }}"
+    dest: "{{ dbeaver_installer }}"
+
+- name: Install DBeaver for all users
+  ansible.windows.win_package:
+    path: "{{ dbeaver_installer }}"
+    arguments: /S /allusers
+    creates_path: C:\Program Files\DBeaver\dbeaver.exe
+
+# The public desktop is shown to every user, existing profiles included
+- name: Put a DBeaver shortcut on the desktop
+  community.windows.win_shortcut:
+    src: C:\Program Files\DBeaver\dbeaver.exe
+    dest: C:\Users\Public\Desktop\DBeaver.lnk
+    icon: C:\Program Files\DBeaver\dbeaver.exe,0
+    directory: C:\Program Files\DBeaver
+
+- name: Find the AppData folder of the user (the logon creates the profile if needed)
+  ansible.windows.win_shell: $env:APPDATA
+  become: true
+  become_method: ansible.builtin.runas
+  become_user: "{{ dbeaver_domain }}\\{{ dbeaver_profile_user }}"
+  vars:
+    ansible_become_password: "{{ dbeaver_profile_password }}"
+  register: dbeaver_appdata
+  changed_when: false
+
+- name: Set the DBeaver workspace of the user
+  ansible.builtin.set_fact:
+    dbeaver_profile: "{{ dbeaver_appdata.stdout | trim }}\\DBeaverData\\workspace6"
+
+# Recent versions read the global configuration from .metadata\.config, older ones from
+# .metadata\.plugins\org.jkiss.dbeaver.core: drivers.xml is written in both
+- name: Create the folders of the driver and of the workspace
+  ansible.windows.win_file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ dbeaver_jdbc_path | win_dirname }}"
+    - "{{ dbeaver_profile }}\\General\\.dbeaver"
+    - "{{ dbeaver_profile }}\\.metadata\\.config"
+    - "{{ dbeaver_profile }}\\.metadata\\.plugins\\org.jkiss.dbeaver.core"
+
+- name: Download the SQL Server JDBC driver
+  ansible.windows.win_get_url:
+    url: "{{ dbeaver_jdbc_url }}"
+    dest: "{{ dbeaver_jdbc_path }}"
+
+- name: Declare the SQL Server driver that uses the downloaded jar
+  ansible.windows.win_template:
+    src: drivers.xml.j2
+    dest: "{{ item }}\\drivers.xml"
+  loop:
+    - "{{ dbeaver_profile }}\\.metadata\\.config"
+    - "{{ dbeaver_profile }}\\.metadata\\.plugins\\org.jkiss.dbeaver.core"
+
+- name: Write the connection
+  ansible.windows.win_template:
+    src: data-sources.json.j2
+    dest: "{{ dbeaver_profile }}\\General\\.dbeaver\\data-sources.json"
+
+- name: Copy the credentials script
+  ansible.windows.win_copy:
+    src: save_credentials.ps1
+    dest: C:\Windows\Temp\save_credentials.ps1
+
+- name: Save the credentials of the connection
+  ansible.windows.win_shell: >-
+    & C:\Windows\Temp\save_credentials.ps1
+    -Path '{{ dbeaver_profile }}\General\.dbeaver\credentials-config.json'
+    -Connection 'mssql-lab'
+    -User '{{ dbeaver_user }}'
+    -Password $env:DBEAVER_PASSWORD
+  environment:
+    DBEAVER_PASSWORD: "{{ dbeaver_password }}"
+  no_log: true

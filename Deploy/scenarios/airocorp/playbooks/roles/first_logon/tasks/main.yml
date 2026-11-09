@@ -1,0 +1,45 @@
+#SPDX-License-Identifier: MIT-0
+---
+# The first interactive logon of a user shows "Setting everything up for you" while
+# Windows installs the apps and runs Active Setup. A one-time autologon on the console
+# does it during the deployment, so the first RDP session opens the desktop directly.
+- name: Check if the first logon of {{ first_logon_user }} was done
+  ansible.windows.win_stat:
+    path: "{{ first_logon_marker }}"
+  register: first_logon_marker_stat
+
+- name: First logon of {{ first_logon_user }}
+  when: not first_logon_marker_stat.stat.exists
+  block:
+    - name: Enable the autologon
+      ansible.windows.win_auto_logon:
+        username: "{{ first_logon_account }}"
+        password: "{{ first_logon_password }}"
+      no_log: true
+
+    - name: Reboot, Windows logs the user on the console
+      ansible.windows.win_reboot:
+
+    # explorer.exe starts once "Setting everything up for you" is over
+    - name: Wait for the desktop of the user
+      ansible.windows.win_shell: |
+        $deadline = (Get-Date).AddMinutes({{ first_logon_timeout_minutes }})
+        while (-not (Get-Process explorer -IncludeUserName -ErrorAction SilentlyContinue |
+                     Where-Object UserName -eq '{{ first_logon_account }}')) {
+            if ((Get-Date) -gt $deadline) { throw "No desktop after {{ first_logon_timeout_minutes }} minutes" }
+            Start-Sleep -Seconds 10
+        }
+      changed_when: false
+
+    - name: Close the session and record the first logon
+      ansible.windows.win_shell: |
+        Get-Process explorer -IncludeUserName -ErrorAction SilentlyContinue |
+          Where-Object UserName -eq '{{ first_logon_account }}' |
+          ForEach-Object { logoff $_.SessionId }
+        New-Item -ItemType Directory -Force '{{ first_logon_marker_dir }}' | Out-Null
+        New-Item -ItemType File -Force '{{ first_logon_marker }}' | Out-Null
+
+  always:
+    - name: Disable the autologon and erase the stored password
+      ansible.windows.win_auto_logon:
+        state: absent

@@ -3,10 +3,9 @@ domain_dn: "DC={{ domain_name.split('.') | join(',DC=') }}"
 domain_username: "Administrator"
 domain_password: "Cy83rc0rp!D0m@inAdmin2027!"
 
-# Group managed service accounts, created on the DC by the ad_gmsa role
-gmsa_accounts:
-  - name: sql_svc
-    path: "OU=Service Accounts,{{ domain_dn }}"
-    hosts_group: mssql_servers
-    hosts_ad_group: SG_SQL_Servers
-    allowed_groups: []
+
+# Lab of the host, from its group_<lab> group (written by cyberlab inventory)
+lab_name: "{{ group_names | select('match', '^group_') | first | regex_replace('^group_', '') }}"
+lab_hosts: "{{ groups['group_' ~ lab_name] }}"
+# Domain controllers of the lab, one or several
+lab_dcs: "{{ groups['domain_controllers'] | default([]) | intersect(lab_hosts) }}"

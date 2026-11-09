@@ -59,6 +59,8 @@ variable "lab" {
         start = number
         stop  = number
       }))
+      management      = optional(bool, false)
+      only_for_groups = optional(list(string))
     }))
     machines = map(object({
       id       = number
@@ -73,6 +75,7 @@ variable "lab" {
         subnet = string
         host   = number
       }))
+      only_for_groups = optional(list(string))
     }))
   })
 
@@ -133,6 +136,32 @@ variable "lab" {
       for machine in var.lab.machines : [for nic in machine.interfaces : contains(keys(var.lab.subnets), nic.subnet)]
     ]))
     error_message = "A machine interface references a subnet that is not defined in subnets."
+  }
+
+  # A machine is only deployed in the groups that have all its subnets. An unknown subnet is left to
+  # the validation above.
+  validation {
+    condition = alltrue(flatten([
+      for machine in var.lab.machines : [
+        for nic in machine.interfaces : (
+          try(var.lab.subnets[nic.subnet].only_for_groups, null) == null ? true :
+          machine.only_for_groups == null ? false :
+          length(setsubtract(machine.only_for_groups, var.lab.subnets[nic.subnet].only_for_groups)) == 0
+        )
+      ]
+    ]))
+    error_message = "A machine is deployed in a group that does not have one of its subnets: its only_for_groups must be within the only_for_groups of each of its subnets."
+  }
+
+  # A misspelled group would silently leave the subnet or the machine out of every group
+  validation {
+    condition = alltrue([
+      for name in flatten(concat(
+        [for subnet in var.lab.subnets : coalesce(subnet.only_for_groups, [])],
+        [for machine in var.lab.machines : coalesce(machine.only_for_groups, [])],
+      )) : contains(keys(var.groups), name)
+    ])
+    error_message = "only_for_groups references a group that is not defined in groups."
   }
 
   # .1 is the router

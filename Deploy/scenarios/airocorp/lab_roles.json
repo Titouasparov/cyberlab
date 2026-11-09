@@ -16,5 +16,9 @@
   "dev": [
     "airocorp_domain_members",
     "dev_servers"
+  ],
+  "management":[
+    "airocorp_management",
+    "airocorp_domain_members"
   ]
 }

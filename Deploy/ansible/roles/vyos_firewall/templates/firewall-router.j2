@@ -25,14 +25,17 @@ set firewall ipv4 name TRANSIT-TO-STUDENTS rule 10 action accept
 set firewall ipv4 name TRANSIT-TO-STUDENTS rule 10 source group network-group VPN_STUDENTS
 set firewall ipv4 name SUBNET-TO-SUBNET default-action accept
 
+
 set firewall zone transit description 'Border, VPN and internet'
 set firewall zone transit member interface {{ vyos_firewall_transit_interface }}
+
 {% for subnet in vyos_firewall_subnets %}
 set firewall zone {{ subnet.name }} description 'Subnet {{ subnet.name }}'
 set firewall zone {{ subnet.name }} member interface {{ subnet.interface }}
 set firewall zone transit from {{ subnet.name }} firewall name ANY-TO-TRANSIT
 set firewall zone {{ subnet.name }} from transit firewall name {{ 'TRANSIT-TO-STUDENTS' if subnet.name in vyos_firewall_student_subnets else 'TRANSIT-TO-ADMIN' }}
 {% endfor %}
+
 {% for flow in vyos_firewall_subnet_flows %}
 {% if flow.from in vyos_firewall_subnets | map(attribute='name') and flow.to in vyos_firewall_subnets | map(attribute='name') %}
 set firewall zone {{ flow.to }} from {{ flow.from }} firewall name SUBNET-TO-SUBNET

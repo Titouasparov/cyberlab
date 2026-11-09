@@ -6,3 +6,9 @@
     - name: Install SQL Server
       ansible.builtin.import_role:
         name: mssql
+
+    - name: Let a SQL login impersonate the SQL Server service account
+      ansible.builtin.import_role:
+        name: mssql
+        tasks_from: impersonate
+      when: mssql_impersonate_login is defined

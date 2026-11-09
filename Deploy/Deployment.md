@@ -191,18 +191,18 @@ These JSON files are replaced each time. The variables written by hand are in YA
 
 ### VPN profiles
 
-One profile per student, in `../Wireguard/$SCENARIO/peers/<group>/`, and one per administrator in `../Wireguard/$SCENARIO/peers/admin/`. Set the number of administrators with `vpn_admins` in `lab.json`, then run this command and the `vyos` step. Each person keeps their own profile: WireGuard only attaches a key to one machine at a time. Running it again keeps the existing keys, adds new students and revokes those removed from `groups.json`.
+One profile per student, in `../Wireguard/$SCENARIO/peers/<group>/`, and one per administrator in `../Wireguard/$SCENARIO/peers/admin/`. Set the number of administrators with `vpn_admins` in `lab.json`, then run this command and the `vyos` step. Each person keeps their own profile: WireGuard only attaches a key to one machine at a time. Running it again keeps the existing keys, adds new students and revokes those removed from `groups.json`. The endpoint written in the profiles is the WAN address of the border, read from the Terraform output.
 
 Proxmox:
 
 ```bash
-terraform -chdir=Terraform/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab lab-vpn --endpoint <BORDER_WAN_IP> --output-dir ../Wireguard/$SCENARIO
+terraform -chdir=Terraform/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab lab-vpn --output-dir ../Wireguard/$SCENARIO
 ```
 
 VMware:
 
 ```bash
-terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab lab-vpn --endpoint <BORDER_WAN_IP> --output-dir ../Wireguard/$SCENARIO
+terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab lab-vpn --output-dir ../Wireguard/$SCENARIO
 ```
 
 ### vyos
@@ -247,7 +247,7 @@ sudo wg-quick down lab-admin
 Creates the domain, the SQL Server service account, then populates the AD with `files/ADCode`.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/domain_controller.yml
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/domain_controller.yaml
 ```
 
 ### join domain
@@ -260,16 +260,32 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scen
 
 ### workstation
 
-Allows Remote Desktop for the domain users. The workstation must have joined the domain.
+Allows Remote Desktop for the domain users, and does the first logon of the accounts in `workstation_users` (`group_vars/workstations.yaml`) with a one-time autologon, so their first RDP session skips "Setting everything up for you". The workstation reboots once per account; a marker in `C:\ProgramData\Lab` keeps it from happening again. The workstation must have joined the domain.
 
 ```bash
 ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/workstation.yaml
+```
+
+### management station (optional)
+
+Installs the AD administration tools (RSAT: AD users and computers, AD PowerShell module, GPMC, DNS) on the hosts of the `management` role. They come from Windows Update: run it before closing the internet. The station must have joined the domain.
+
+```bash
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/management_stations.yaml
 ```
 
 ### mssql
 
 ```bash
 ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/mssql.yaml
+```
+
+### dbeaver
+
+Installs DBeaver on the workstations with a saved connection to the SQL Server of their lab, as the SQL login `mssql_impersonate_login` created by the `mssql` step (`group_vars/mssql_servers.yaml`, SQL authentication). The connection is written in the profile of `dbeaver_profile_user` (`group_vars/workstations.yaml`), created by the `workstation` step. Run it before closing the internet.
+
+```bash
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/dbeaver.yaml
 ```
 
 ### webapp
@@ -287,3 +303,11 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scen
 ```
 
 Running `lab_network.yaml` without this option puts them back.
+
+
+## Helpful commands
+
+Recreate specific vms with terraform on esxi:
+```bash
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/esxi/03-vms apply -var-file=/tmp/vars.json -replace='module.vm["alpha/sql01"].terraform_data.vm' -replace='module.vm["alpha/wks01"].terraform_data.vm'; rm -f /tmp/vars.json
+```

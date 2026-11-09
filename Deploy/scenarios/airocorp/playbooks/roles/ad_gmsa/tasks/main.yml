@@ -20,13 +20,49 @@
   vars:
     ansible_become_password: "{{ domain_password }}"
 
+
+- name: Servers of this lab that run under a gMSA
+  ansible.builtin.set_fact:
+    computers_to_create: "{{ ((security_groups | map(attribute='groups', default=[]) | flatten | map('extract', groups) | flatten) + (security_groups | map(attribute='hosts', default=[]) | select | flatten)) | unique | intersect(lab_hosts) }}"
+  # Created before the domain join: the servers are already in the gMSA groups when they join,
+  # so the reboot that follows the join gives them a Kerberos ticket that lists these groups
+
+- name: Create the computer accounts of these servers
+  microsoft.ad.computer:
+    identity: "{{ computer }}"
+    name: "{{ computer }}"
+    path: "{{ hostvars[computer].computer_ou | default(omit) }}"
+    domain_username: "{{ domain_username }}"
+    domain_password: "{{ domain_password }}"
+    state: present
+  loop: "{{ computers_to_create }}"
+  loop_control:
+    loop_var: computer
+
+- name: Create the security group if it does not exist
+  microsoft.ad.group:
+    identity: "{{ sg.name }}"
+    path: "{{ sg.path | default(omit) }}"
+    scope: global
+    members:
+      # Computer accounts end with $
+      add: "{{ ((sg.groups | default([]) | map('extract', groups) | flatten) + (sg.hosts | default([], true))) | intersect(computers_to_create) | map('regex_replace', '^(.*)$', '\\1$') | list }}"
+    domain_username: "{{ domain_username }}"
+    domain_password: "{{ domain_password }}"
+    state: present
+  loop: "{{ security_groups }}"
+  loop_control:
+    loop_var: sg
+    label: "{{ sg.name }}"
+
+
 - name: Create the gMSAs
   microsoft.ad.service_account:
     name: "{{ gmsa.name }}"
     path: "{{ gmsa.path }}"
     dns_hostname: "{{ gmsa.name }}.{{ domain_name }}"
     allowed_to_retrieve_password:
-      set: "{{ [gmsa.hosts_ad_group] + gmsa.allowed_groups | default([]) }}"
+      set: "{{ gmsa.allowed_groups | default([]) }}"
     enabled: true
     domain_username: "{{ domain_username }}"
     domain_password: "{{ domain_password }}"
@@ -35,37 +71,3 @@
   loop_control:
     loop_var: gmsa
     label: "{{ gmsa.name }}"
-
-- name: Servers of this lab that run under a gMSA
-  ansible.builtin.set_fact:
-    gmsa_servers: "{{ gmsa_accounts | map(attribute='hosts_group') | map('extract', groups) | flatten | unique | intersect(groups[group_names | select('match', '^group_') | first]) }}"
-
-# Created before the domain join: the servers are already in the gMSA groups when they join,
-# so the reboot that follows the join gives them a Kerberos ticket that lists these groups
-- name: Create the computer accounts of these servers
-  microsoft.ad.computer:
-    identity: "{{ server }}"
-    name: "{{ server }}"
-    path: "{{ hostvars[server].computer_ou | default(omit) }}"
-    domain_username: "{{ domain_username }}"
-    domain_password: "{{ domain_password }}"
-    state: present
-  loop: "{{ gmsa_servers }}"
-  loop_control:
-    loop_var: server
-
-- name: Allow these servers to retrieve the gMSA passwords
-  microsoft.ad.group:
-    # Found by its name wherever it is: name alone only looks in the default container
-    identity: "{{ gmsa.hosts_ad_group }}"
-    members:
-      # Computer accounts end with $
-      add: "{{ groups[gmsa.hosts_group] | intersect(gmsa_servers) | map('regex_replace', '$', '$') | list }}"
-    domain_username: "{{ domain_username }}"
-    domain_password: "{{ domain_password }}"
-    state: present
-  loop: "{{ gmsa_accounts }}"
-  loop_control:
-    loop_var: gmsa
-    label: "{{ gmsa.hosts_ad_group }}"
-  when: groups[gmsa.hosts_group] | intersect(gmsa_servers) | length > 0

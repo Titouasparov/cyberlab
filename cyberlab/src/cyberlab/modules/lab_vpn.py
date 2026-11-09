@@ -21,7 +21,7 @@ def setup_parser(parser):
         "--endpoint",
         dest="endpoint",
         required=False,
-        help="Public IP or domain of the border VyOS",
+        help="Public IP or domain of the border VyOS (default: its WAN address from the facts)",
     )
     parser.add_argument(
         "--port",
@@ -61,10 +61,17 @@ def write_private(path, content):
 def run(args):
     """Generates one profile per student. Existing keys are kept, removed students are revoked."""
     raw_facts = sys.stdin.read() if args.facts == "-" else Path(args.facts).read_text()
-    vpn = json.loads(raw_facts).get("vpn")
-    vms = json.loads(raw_facts).get("vms")
-    args.endpoint = list(filter(lambda x: x["address"] , vms["border"]["nics"]))[0]["address"].split("/")[0]
+    facts = json.loads(raw_facts)
+    vpn = facts.get("vpn")
 
+    if not args.endpoint:
+        # Defaults to the first address of the border, its WAN
+        border_nics = (facts.get("vms") or {}).get("border", {}).get("nics", [])
+        addresses = [nic["address"] for nic in border_nics if nic.get("address")]
+        if not addresses:
+            print("Error: no address found for the border, pass --endpoint", file=sys.stderr)
+            sys.exit(1)
+        args.endpoint = addresses[0].split("/")[0]
 
     if vpn is None or "admin_addresses" not in vpn:
         print("Error: the facts are outdated, run terraform apply first", file=sys.stderr)

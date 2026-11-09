@@ -1,0 +1,23 @@
+{
+  "folders": {},
+  "connections": {
+    "mssql-lab": {
+      "provider": "sqlserver",
+      "driver": "{{ dbeaver_driver_id }}",
+      "name": "SQL Server - {{ dbeaver_sql_host }}",
+      "save-password": true,
+      "configuration": {
+        "host": "{{ dbeaver_sql_host }}",
+        "port": "{{ dbeaver_sql_port }}",
+        "database": "{{ dbeaver_sql_database }}",
+        "url": "jdbc:sqlserver://{{ dbeaver_sql_host }}:{{ dbeaver_sql_port }};databaseName={{ dbeaver_sql_database }}",
+        "type": "dev",
+        "auth-model": "native",
+        "properties": {
+          "encrypt": "true",
+          "trustServerCertificate": "true"
+        }
+      }
+    }
+  }
+}

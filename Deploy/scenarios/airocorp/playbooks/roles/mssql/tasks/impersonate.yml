@@ -1,0 +1,22 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Creates the SQL login mssql_impersonate_login (SQL authentication) and lets it
+# impersonate the gMSA that runs the service.
+- name: Copy the SQL Server configuration script
+  ansible.windows.win_copy:
+    src: configure_mssql.ps1
+    dest: C:\Windows\Temp\configure_mssql.ps1
+
+- name: Create the SQL login and let it impersonate the service account
+  ansible.windows.win_shell: >-
+    & C:\Windows\Temp\configure_mssql.ps1
+    -SaPassword $env:SA_PASSWORD
+    -Login '{{ mssql_impersonate_login }}'
+    -LoginPassword $env:LOGIN_PASSWORD
+    -ServiceLogin '{{ netbios }}\{{ mssql_service_account }}$'
+  environment:
+    SA_PASSWORD: "{{ sa_password }}"
+    LOGIN_PASSWORD: "{{ mssql_impersonate_password }}"
+  vars:
+    netbios: "{{ domain_name.split('.')[0] | upper }}"
+  no_log: true

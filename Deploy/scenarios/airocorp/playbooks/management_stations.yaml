@@ -1,0 +1,17 @@
+---
+# Installs the Active Directory administration tools (RSAT) on the management stations.
+# They are downloaded from Windows Update: the station must reach the Internet.
+- name: Management stations
+  hosts: airocorp_management
+
+  tasks:
+    - name: Install the RSAT tools
+      ansible.windows.win_powershell:
+        script: |
+          $Ansible.Changed = $false
+          Get-WindowsCapability -Online -Name 'Rsat.*' |
+            Where-Object { $_.Name -match 'ActiveDirectory|GroupPolicy|Dns' -and $_.State -ne 'Installed' } |
+            ForEach-Object { Add-WindowsCapability -Online -Name $_.Name | Out-Null; $Ansible.Changed = $true }
+      become: true
+      become_method: ansible.builtin.runas
+      become_user: SYSTEM

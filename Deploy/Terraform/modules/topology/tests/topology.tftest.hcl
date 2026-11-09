@@ -4,10 +4,10 @@ variables {
     bravo = { id = 2, students = 3 }
   }
   lab = {
-    default_admin_user = "admin-test"
+    default_admin_user     = "admin-test"
     default_admin_password = "default-test"
-    border = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
-    ssh_public_keys = ["ssh-ed25519 AAAATEST cle-test"]
+    border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+    ssh_public_keys        = ["ssh-ed25519 AAAATEST cle-test"]
     subnets = {
       dmz   = { id = 20, dhcp = { start = 100, stop = 200 } }
       intra = { id = 30 }
@@ -62,11 +62,11 @@ run "password_of_a_machine_replaces_the_default" {
   command = apply
   variables {
     lab = {
-      default_admin_user = "admin-test"
-      default_admin_password  = "default-test"
-      border          = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
-      ssh_public_keys = []
-      subnets         = { dmz = { id = 20 } }
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      subnets                = { dmz = { id = 20 } }
       machines = {
         web = { id = 10, os = "linux", template = "ubuntu", interfaces = [{ subnet = "dmz", host = 10 }] }
         db  = { id = 11, os = "linux", template = "ubuntu", admin_password = "own-test", interfaces = [{ subnet = "dmz", host = 11 }] }
@@ -105,13 +105,13 @@ run "one_vpn_address_per_admin" {
   command = apply
   variables {
     lab = {
-      default_admin_user = "admin-test"
-      default_admin_password  = "default-test"
-      vpn_admins      = 3
-      border          = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
-      ssh_public_keys = []
-      subnets         = { dmz = { id = 20 } }
-      machines        = {}
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      vpn_admins             = 3
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      subnets                = { dmz = { id = 20 } }
+      machines               = {}
     }
   }
 
@@ -173,10 +173,10 @@ run "bootstrap_does_not_depend_on_groups_or_subnets" {
       charlie = { id = 3, students = 1 }
     }
     lab = {
-      default_admin_user = "admin-test"
+      default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
-      ssh_public_keys = ["ssh-ed25519 AAAATEST cle-test"]
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = ["ssh-ed25519 AAAATEST cle-test"]
       subnets = {
         dmz   = { id = 20, dhcp = { start = 100, stop = 200 } }
         intra = { id = 30 }
@@ -215,13 +215,13 @@ run "rejects_firewall_on_unknown_subnet" {
   command = plan
   variables {
     lab = {
-      default_admin_user = "admin-test"
+      default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
-      ssh_public_keys = []
-      firewall        = { student_subnets = ["nope"] }
-      subnets         = { dmz = { id = 20 } }
-      machines        = {}
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      firewall               = { student_subnets = ["nope"] }
+      subnets                = { dmz = { id = 20 } }
+      machines               = {}
     }
   }
   expect_failures = [var.lab]
@@ -241,13 +241,47 @@ run "rejects_unknown_subnet" {
   command = plan
   variables {
     lab = {
-      default_admin_user = "admin-test"
+      default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
-      ssh_public_keys = []
-      subnets         = { dmz = { id = 20 } }
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      subnets                = { dmz = { id = 20 } }
       machines = {
         web = { id = 10, os = "linux", template = "ubuntu", interfaces = [{ subnet = "nope", host = 10 }] }
+      }
+    }
+  }
+  expect_failures = [var.lab]
+}
+
+run "rejects_machine_outside_the_groups_of_its_subnet" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      subnets                = { dmz = { id = 20, only_for_groups = ["alpha"] } }
+      machines = {
+        web = { id = 10, os = "linux", template = "ubuntu", interfaces = [{ subnet = "dmz", host = 10 }] }
+      }
+    }
+  }
+  expect_failures = [var.lab]
+}
+
+run "rejects_unknown_group_in_only_for_groups" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      subnets                = { dmz = { id = 20, only_for_groups = ["aplha"] } }
+      machines = {
+        web = { id = 10, os = "linux", template = "ubuntu", interfaces = [{ subnet = "dmz", host = 10 }], only_for_groups = ["aplha"] }
       }
     }
   }

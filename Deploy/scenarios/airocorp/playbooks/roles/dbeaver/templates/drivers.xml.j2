@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Custom driver that only uses the jar downloaded by the lab: the built-in "microsoft"
+     driver keeps its Maven libraries, which cannot be downloaded once the internet is closed -->
+<drivers>
+  <provider id="sqlserver">
+    <driver id="{{ dbeaver_driver_id }}" custom="true" name="SQL Server (lab)" class="com.microsoft.sqlserver.jdbc.SQLServerDriver" url="jdbc:sqlserver://{host}[:{port}][;databaseName={database}]" port="{{ dbeaver_sql_port }}" defaultDatabase="master" description="Microsoft JDBC driver installed by the lab" categories="sql">
+      <library type="jar" path="{{ dbeaver_jdbc_path }}" custom="true"/>
+    </driver>
+  </provider>
+</drivers>

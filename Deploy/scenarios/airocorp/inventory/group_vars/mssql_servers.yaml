@@ -1,2 +1,6 @@
 computer_ou: "OU=Servers,OU=Devices,DC=airocorp,DC=local"
 mssql_service_account: sql_svc
+# SQL login (SQL authentication, not a domain account) allowed to impersonate
+# mssql_service_account. DBeaver on the workstations is configured with it.
+mssql_impersonate_login: app_airocorp
+mssql_impersonate_password: "Air0cxrp!2026"

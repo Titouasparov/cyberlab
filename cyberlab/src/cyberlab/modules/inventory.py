@@ -77,10 +77,12 @@ def router_vars(vm, facts):
     """vyos_base variables of a group router. The NIC order gives the interface name."""
     interfaces = {}
     firewall_subnets = []
+    flows = facts["firewall"]["subnet_flows"] # flows are {from:<subnet_name>, to:<subnet_name>} and allow all
+
     for index, nic in enumerate(vm["nics"]):
         net = facts["networks"][nic["network"]]
         if net["subnet"] != "transit":
-            firewall_subnets.append({"name": net["subnet"], "interface": f"eth{index}"})
+            firewall_subnets.append({"name": net["subnet"], "interface": f"eth{index}"}) # Subnets that are subject to firewall rules
         interface = {
             "name": net["subnet"],
             "address": nic["address"],
@@ -95,6 +97,14 @@ def router_vars(vm, facts):
                 "dhcp_start": str(first_address + net["dhcp"]["start"]),
                 "dhcp_stop": str(first_address + net["dhcp"]["stop"]),
             }
+        # A management subnet wont be subject to firewall rules we create the flows for it
+        if net.get("management") is True:
+            for nic2 in vm["nics"]:
+                if nic2["network"] != nic["network"] and "transit" not in nic2["network"]: # allow management subnets to access all other subnets except transit
+                    net2 = facts["networks"][nic2["network"]]
+                    flow = {"from": net["subnet"], "to": net2["subnet"]}
+                    if flow not in flows: # Unique elements
+                        flows.append(flow)
         interfaces[f"eth{index}"] = interface
     return {
         "vyos_interfaces_l3": interfaces,
@@ -112,7 +122,6 @@ def router_vars(vm, facts):
             for nic in other["nics"]
         ),
     }
-
 
 def build_inventory(facts, roles):
     """Returns the inventory, group_vars and host_vars. Raises KeyError on a role missing from the roles file."""

@@ -1,0 +1,12 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Account whose first interactive logon is done, to set:
+#   first_logon_user:     AD account (sAMAccountName)
+#   first_logon_password: its password
+first_logon_domain: "{{ domain_name.split('.')[0] | upper }}"
+
+# Marker written once the first logon is done, so it is not done again
+first_logon_marker_dir: C:\ProgramData\Lab
+
+# Time left to Windows to show the desktop of the user
+first_logon_timeout_minutes: 15

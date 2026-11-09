@@ -2,10 +2,9 @@
 set firewall global-options state-policy established action accept
 set firewall global-options state-policy related action accept
 
-set firewall group network-group PRIVATE description 'Private ranges, the lab only gets the internet'
-set firewall group network-group PRIVATE network 10.0.0.0/8
-set firewall group network-group PRIVATE network 172.16.0.0/12
-set firewall group network-group PRIVATE network 192.168.0.0/16
+set firewall group network-group PRIVATE description 'WAN network'
+set firewall group network-group PRIVATE network {{ vyos_interfaces_l3.eth0.subnet }}
+
 set firewall group network-group VPN_ADMIN description 'Lab administrators'
 set firewall group network-group VPN_ADMIN network {{ vyos_firewall_vpn_admin_subnet }}
 {% for group in vyos_firewall_groups %}

@@ -25,9 +25,15 @@
         state: present
         enabled: true
 
-    - name: Let the domain users connect with Remote Desktop
-      ansible.windows.win_group_membership:
-        name: Remote Desktop Users
-        members:
-          - "{{ domain_short_name }}\\Domain Users"
-        state: present
+    # So that their first RDP session skips "Setting everything up for you"
+    - name: Do the first logon of the workstation users
+      ansible.builtin.include_role:
+        name: first_logon
+      vars:
+        first_logon_user: "{{ workstation_user.name }}"
+        first_logon_password: "{{ workstation_user.password }}"
+      loop: "{{ workstation_users }}"
+      loop_control:
+        loop_var: workstation_user
+        label: "{{ workstation_user.name }}"
+

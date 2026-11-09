@@ -1,0 +1,4 @@
+#SPDX-License-Identifier: MIT-0
+---
+first_logon_account: "{{ first_logon_domain }}\\{{ first_logon_user }}"
+first_logon_marker: "{{ first_logon_marker_dir }}\\first_logon_{{ first_logon_user }}.done"
