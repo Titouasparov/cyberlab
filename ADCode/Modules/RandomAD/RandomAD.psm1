@@ -11,19 +11,6 @@ foreach ($file in $files){
     . $file
 }
 
-function New-RandomPassword {
-    param([int]$Length = 12)
-    $chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!#$%'
-    $bytes = [byte[]]::new($Length)
-    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-    try {
-        $rng.GetBytes($bytes)
-    } finally {
-        $rng.Dispose()
-    }
-    -join ($bytes | ForEach-Object { $chars[$_ % $chars.Length] })
-}
-
 function genUsers {
     param(
         [Parameter(Mandatory)][string[]]$userList,
@@ -170,16 +157,6 @@ function genGroups {
     return $finalGroups
 }
 
-# Returns each OU with all its parents, parents first, without duplicates
-function expandOUPaths([String[]]$paths) {
-    $all = foreach ($ou in $paths) {
-        if ([string]::IsNullOrWhiteSpace($ou)) { continue }
-        $parts = $ou -split '/'
-        for ($i = 1; $i -le $parts.Count; $i++) { $parts[0..($i - 1)] -join '/' }
-    }
-    $all | Select-Object -Unique
-}
-
 function genADSchema{
     param(
         [User[]]$users,
@@ -188,18 +165,21 @@ function genADSchema{
     )
 
     $out = @{
-        "users"=@()
-        "groups" = @()
-        "OUs" = @()
+        "$Global:Domain"=@{
+            "users"=@()
+            "groups" = @()
+            "OUs" = @()
+        }
     }
 
     if (-Not (Test-Path "$PSScriptRoot/../../log/")){
         New-Item -Path "$PSScriptRoot/../../log/" -Name "log" -ItemType "Directory"
     }
-    $out["users"] = ($users | ForEach-Object { $_.toHashtable() })
-    $out["groups"] = $groups
-    # Every OU the creation makes, parents included, so that undo removes them all
-    $out["OUs"] = @(expandOUPaths (@($OUs) + @($users.OU) + @($groups.OU)))
+    $domainOut = $out["$Global:Domain"]
+    $domainOut["users"] = ($users | ForEach-Object { $_.toHashtable() })
+    $domainOut["groups"] = $groups
+    # Every OU the creation makes, parents included, so that undo removes them all (ie: Computers/IT => Computers/,Computers/IT/,)
+    $domainOut["OUs"] = @(expandOUPaths (@($OUs) + @($users.OU) + @($groups.OU)))
 
     $out | ConvertTo-Json -Depth 5 | Out-File -FilePath "$PSScriptRoot/../../log/out.json"
 }
@@ -222,10 +202,12 @@ function GenRandomADSchema(){
     $allOUs = @($OUList | ForEach-Object { $_.path })
     genADSchema $users $groups $allOUs
 
-    return [PSCustomObject]@{
-        Users  = $users
-        Groups = $groups
-        OUs = @(expandOUPaths (@($allOUs) + @($users.OU) + @($groups.OU)))
+    return @{
+        "$Global:Domain" = [PSCustomObject]@{
+            Users  = $users
+            Groups = $groups
+            OUs = @(expandOUPaths (@($allOUs) + @($users.OU) + @($groups.OU)))
+        }
     }
 }
 
@@ -283,8 +265,14 @@ function GenAD {
 
     Set-WeakPasswordPolicy -MinPasswordLength 1 -DisableComplexity -DisableLockout # Set weak password policy to allow for simple passwords
 
+    # Member access works on the hashtable of the random data and on the PSCustomObject of ConvertFrom-Json
+    $domain_data = $data.$($Global:Domain)
+    if (-not $domain_data) {
+        Write-Error "No data for the domain $Global:Domain"
+        return
+    }
     # Create users, groups and OUs objects 
-    $users = $data.Users.ForEach({
+    $users = $domain_data.Users.ForEach({
         $first, $last = splitFullName $_.name
         $password = ConvertTo-SecureString $_.password -AsPlainText -Force
         
@@ -297,9 +285,9 @@ function GenAD {
         if (-not [String]::IsNullOrEmpty($_.userAccountControl)){$user.userAccountControl = $_.userAccountControl}
         $user
     })
-    $groups = $data.groups
+    $groups = $domain_data.groups
     # Same list as the json, so that an OU created here is also removed by undo
-    $OUs = @(expandOUPaths (@($data.OUs) + @($data.users.OU) + @($data.groups.OU)))
+    $OUs = @(expandOUPaths (@($domain_data.OUs) + @($domain_data.users.OU) + @($domain_data.groups.OU)))
 
 
     # Creating OUs

@@ -16,6 +16,15 @@ function buildOUPath([string]$OUString){
     return "$ouDN,$(getDomainDN)"
 }
 
+function expandOUPaths([String[]]$paths) {
+    $all = foreach ($ou in $paths) {
+        if ([string]::IsNullOrWhiteSpace($ou)) { continue }
+        $parts = $ou -split '/'
+        for ($i = 1; $i -le $parts.Count; $i++) { $parts[0..($i - 1)] -join '/' }
+    }
+    $all | Select-Object -Unique
+}
+
 function getObjectDn([Parameter(ParameterSetName="User")][User]$User, [Parameter(ParameterSetName="Group")][Group]$Group) {
     
     $domainDN = getDomainDN

@@ -1,11 +1,12 @@
-domain_name: "airocorp.local"
+# The settings of a domain (domain_name, domain_group, domain_password, gMSAs...) are in
+# group_vars/<domain>_domain.yaml: each host gets those of the domain it belongs to.
 domain_dn: "DC={{ domain_name.split('.') | join(',DC=') }}"
 domain_username: "Administrator"
-domain_password: "Cy83rc0rp!D0m@inAdmin2027!"
 
 
-# Lab of the host, from its group_<lab> group (written by cyberlab inventory)
+# name of the lab (name of the group ie. alpha,beta...)
 lab_name: "{{ group_names | select('match', '^group_') | first | regex_replace('^group_', '') }}"
+# all hosts in this group
 lab_hosts: "{{ groups['group_' ~ lab_name] }}"
-# Domain controllers of the lab, one or several
-lab_dcs: "{{ groups['domain_controllers'] | default([]) | intersect(lab_hosts) }}"
+# Domain controllers of the domain of the host, in its lab, one or several
+domain_dcs: "{{ groups['domain_controllers'] | default([]) | intersect(groups[domain_group]) | intersect(lab_hosts) }}"

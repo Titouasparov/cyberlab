@@ -5,13 +5,16 @@
   ansible.builtin.import_playbook: ../../../ansible/playbooks/lab_network.yaml
 
 - name: Domain controllers
-  ansible.builtin.import_playbook: domain_controller.yaml
+  ansible.builtin.import_playbook: domain_controllers.yaml
+
+- name: Content of the domains
+  ansible.builtin.import_playbook: ad_objects.yaml
 
 - name: Domain members
   ansible.builtin.import_playbook: domain_join.yaml
 
 - name: Workstations
-  ansible.builtin.import_playbook: workstation.yaml
+  ansible.builtin.import_playbook: workstations.yaml
 
 - name: Management stations
   ansible.builtin.import_playbook: management_stations.yaml
@@ -23,4 +26,4 @@
   ansible.builtin.import_playbook: dbeaver.yaml
 
 - name: Web application
-  ansible.builtin.import_playbook: cyberlab.yaml
+  ansible.builtin.import_playbook: webapp.yaml

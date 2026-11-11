@@ -1,0 +1,16 @@
+---
+# Content of each domain, on its DC: OUs, users and groups (ad.json), then the gMSAs.
+# Can be run again while the scenario is written. Before domain_join.yaml: ad_gmsa creates
+# the computer accounts of the servers that use a gMSA, so that they join already in its groups
+- name: Content of the domains
+  hosts: domain_controllers
+
+  tasks:
+    - name: Populate the domain
+      ansible.builtin.import_role:
+        name: ad_populate
+
+    # After ad_populate: it creates the groups allowed to retrieve the passwords
+    - name: Group managed service accounts
+      ansible.builtin.include_role:
+        name: ad_gmsa

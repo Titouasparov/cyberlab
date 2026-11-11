@@ -1,0 +1,9 @@
+---
+# Creates the forest of each domain on its DC. The content of the domain is ad_objects.yaml
+- name: Domain controllers
+  hosts: domain_controllers
+
+  tasks:
+    - name: Create the domain
+      ansible.builtin.import_role:
+        name: ad_domain

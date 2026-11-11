@@ -63,7 +63,7 @@
           "host":10
         }
       ],
-      "role":"management",
+      "role":"airocorp_mgmt",
       "only_for_groups":["alpha"]
     },
     "dmz01": {
@@ -93,12 +93,12 @@
           "host": 10
         }
       ],
-      "role": "dc"
+      "role": "airocorp_dc"
     },
     "sql01": {
       "id": 12,
       "os": "windows",
-      "template": "winserver2022",
+      "template": "winserver2022-mssql",
       "memory": 4096,
       "interfaces": [
         {
@@ -106,7 +106,7 @@
           "host": 79
         }
       ],
-      "role": "sql"
+      "role": "airocorp_sql"
     },
     "wks01": {
       "id": 13,
@@ -119,7 +119,7 @@
           "host": 50
         }
       ],
-      "role": "workstation"
+      "role": "airocorp_wks"
     }
   }
 }

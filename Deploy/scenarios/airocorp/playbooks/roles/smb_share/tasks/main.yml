@@ -1,0 +1,21 @@
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for smb_share
+- name: Create the folders
+  ansible.windows.win_file:
+    path: "{{ share.path }}"
+    state: directory
+  loop: "{{ smb_shares }}"
+  loop_control: { loop_var: share, label: "{{ share.name }}" }
+
+- name: Share them
+  ansible.windows.win_share:
+    name: share.name
+    path: share.path
+    full: "{{ share.full | default([]) | join(',') }}"
+    change: "{{ share.change | default([]) | join(',') }}"
+    read: "{{ share.read | default([]) | join(',') }}"
+  loop: "{{ smb_shares }}"
+  loop_control: {loop_var: share, label: "{{ share.name }}"}
+    
+# + win_acl pour les droits NTFS si besoin

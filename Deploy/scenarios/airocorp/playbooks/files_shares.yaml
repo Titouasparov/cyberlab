@@ -1,0 +1,4 @@
+- name: SMB shares
+  hosts: file_shares:&windows_hosts
+  roles:
+    - smb_share

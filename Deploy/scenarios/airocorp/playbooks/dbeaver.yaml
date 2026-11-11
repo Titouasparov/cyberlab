@@ -6,8 +6,8 @@
   hosts: workstations
 
   vars:
-    # SQL Server of the same lab as the workstation
-    dbeaver_sql_server: "{{ groups['mssql_servers'] | intersect(lab_hosts) | first }}"
+    # SQL Server of the same domain and of the same lab as the workstation
+    dbeaver_sql_server: "{{ groups['mssql_servers'] | intersect(groups[domain_group]) | intersect(lab_hosts) | first }}"
 
   tasks:
     - name: Install DBeaver

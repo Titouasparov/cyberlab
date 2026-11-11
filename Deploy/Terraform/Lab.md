@@ -17,7 +17,7 @@ Tout se décrit dans `scenarios/<nom>/` et vaut pour les deux hyperviseurs :
 
 L'`id` d'un groupe, d'un subnet ou d'une machine ne doit pas changer une fois déployé : les adresses et les VLAN en dépendent.
 
-Le `role` d'une machine (`web`, `dc`, `sql`) correspond à ses groupes Ansible dans `lab_roles.json`.
+Le `role` d'une machine (`web`, `airocorp_dc`, `airocorp_sql`…) correspond à ses groupes Ansible dans `lab_roles.json` : un groupe de rôle (`mssql_servers`, `workstations`…) et un groupe de domaine (`airocorp_domain`, `airocorp_domain_members`). Les groupes parents sont dans `inventory/groups.yaml`, écrit à la main ; pour viser le SQL d'un domaine : `mssql_servers:&airocorp_domain`.
 
 ## Qui fait quoi
 

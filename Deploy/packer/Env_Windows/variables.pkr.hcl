@@ -42,6 +42,11 @@ variable "provisioning_scripts" {
   default = []
 }
 
+variable "script_directory"{
+  type = string
+  default = null
+}
+
 # Scripts PowerShell propres a un provider (executes en premier), ex: VMware Tools
 variable "provider_scripts" {
   type    = list(string)
@@ -158,10 +163,18 @@ variable "vmware_scsi_type" {
   default = "lsisas1068"
 }
 
-# windows = uploade ISO vmwaretools in the VM if null = no tools
+# attach  = ISO VMware Tools montee en CD-ROM pendant le build (rapide)
+# upload  = ISO copiee dans la VM via WinRM (lent : ~136 Mo en base64)
+# disable = pas de Tools
 variable "vmware_tools_mode" {
   type    = string
-  default = "upload"
+  default = "attach"
+}
+
+# ISO VMware Tools Windows sur l'hote (installee avec Workstation)
+variable "vmware_tools_iso" {
+  type    = string
+  default = "/usr/lib/vmware/isoimages/windows.iso"
 }
 
 # sysprep command, run from a scheduled task : Packer waits for the shutdown command to end over WinRM,

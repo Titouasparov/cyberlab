@@ -1,0 +1,3 @@
+plugin: airocorp
+provider: esxi
+role_file: "../lab_roles.json"

@@ -108,5 +108,5 @@ Export-ModuleMember -Function @(
     "AddADUser", "AddADGroup", "AddOU",
     "removeUsers", "removeGroups", "removeOUs", "undo",
     "Set-WeakPasswordPolicy",
-    "getUsersFromFile", "getGroupsFromFile", "getOUsFromFile", "ConvertTo-SamAccountName","splitFullName","addAcl","removeAcl","getObjectDn"
+    "getUsersFromFile", "getGroupsFromFile", "getOUsFromFile", "ConvertTo-SamAccountName","splitFullName","addAcl","removeAcl","getObjectDn","expandOUPaths"
 )

@@ -1,0 +1,5 @@
+smb_shares:
+  - name: IT
+    path: C:\Shares\IT
+    change: ["AIROCORP\\Shared Drive - IT"]
+    read: ["ANONYMOUS LOGON","Everyone"]

@@ -93,6 +93,12 @@ Packer for windows server:
 sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -only="windows.proxmox-iso.base-windows" -var-file="packer/Env_Windows/vars/winServer2022/Proxmox/tpl-winserver2022-proxmox.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winServer2022/tpl-winserver2022-common.pkrvars.hcl" -var-file=/tmp/vars.json packer/Env_Windows; rm -f /tmp/vars.json
 ```
 
+Packer for the MSSQL server (same base + SQL Server 2022 ISO downloaded in `C:\Install`, installed later by Ansible):
+
+```bash
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -only="windows.proxmox-iso.base-windows" -var-file="packer/Env_Windows/vars/winServer2022/Proxmox/tpl-winserver2022-mssql-proxmox.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winServer2022/tpl-winserver2022-common.pkrvars.hcl" -var-file=/tmp/vars.json packer/Env_Windows; rm -f /tmp/vars.json
+```
+
 Packer for workstation:
 
 ```bash
@@ -119,6 +125,12 @@ Packer for windows server:
 
 ```bash
 packer build -only="windows.vmware-iso.base-windows" -var-file="packer/Env_Windows/vars/winServer2022/Vmware/tpl-winserver2022-vmware.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winServer2022/tpl-winserver2022-common.pkrvars.hcl" packer/Env_Windows
+```
+
+Packer for the MSSQL server (same base + SQL Server 2022 ISO downloaded in `C:\Install`, installed later by Ansible):
+
+```bash
+packer build -only="windows.vmware-iso.base-windows" -var-file="packer/Env_Windows/vars/winServer2022/Vmware/tpl-winserver2022-mssql-vmware.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winServer2022/tpl-winserver2022-common.pkrvars.hcl" packer/Env_Windows
 ```
 
 Packer for workstation:
@@ -242,17 +254,33 @@ To stop it:
 sudo wg-quick down lab-admin
 ```
 
-### dc
+### Everything at once
 
-Creates the domain, the SQL Server service account, then populates the AD with `files/ADCode`.
+`site.yaml` runs the steps below in order, from `vyos` to `webapp`:
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/domain_controller.yaml
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/site.yaml -e "@../Wireguard/$SCENARIO/server/vars.json"
+```
+
+### dc
+
+Creates the forest of each domain on its DC. The settings of a domain (`domain_name`, `domain_password`, gMSAs…) are in `inventory/group_vars/<domain>_domain.yaml`.
+
+```bash
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/domain_controllers.yaml
+```
+
+### ad objects
+
+Populates each domain with `ADCode` and `ad.json` (OUs, users, groups; one key per domain name), then creates the gMSAs and the computer accounts of the servers that use them. Can be run again. Before the join: the servers join already in the groups of their gMSA.
+
+```bash
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/ad_objects.yaml
 ```
 
 ### join domain
 
-Joins each member to the domain of its group.
+Joins each Windows host of `domain_members` to its domain (`inventory/groups.yaml`).
 
 ```bash
 ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/domain_join.yaml
@@ -263,7 +291,7 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scen
 Allows Remote Desktop for the domain users, and does the first logon of the accounts in `workstation_users` (`group_vars/workstations.yaml`) with a one-time autologon, so their first RDP session skips "Setting everything up for you". The workstation reboots once per account; a marker in `C:\ProgramData\Lab` keeps it from happening again. The workstation must have joined the domain.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/workstation.yaml
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/workstations.yaml
 ```
 
 ### management station (optional)
@@ -291,7 +319,7 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scen
 ### webapp
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/cyberlab.yaml
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/webapp.yaml
 ```
 
 ### Close the internet

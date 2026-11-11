@@ -23,6 +23,7 @@ output "facts" {
         kind           = vm.kind
         os             = vm.os
         role           = vm.role
+        admin_user     = vm.admin_user
         admin_password = vm.admin_password
         nics           = vm.nics
       }

@@ -1,8 +1,7 @@
-computer_ou: "OU=Workstations,OU=Devices,DC=airocorp,DC=local"
+computer_ou: "OU=Workstations,OU=Devices,{{ domain_dn }}"
 # AD accounts whose profile is created on the workstation (passwords from ad.json)
-workstation_users:
-  - name: jkaur
-    password: "8%bM$6c8HL4M"
+
+# Workstation users are defined in the domain group file
 
 # Profile that receives the DBeaver configuration (the SQL login saved in it comes
 # from the SQL Server, see dbeaver.yaml)

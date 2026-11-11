@@ -1,0 +1,14 @@
+# In-domain groups
+airocorp_domain:
+  children:
+    airocorp_domain_members:
+
+# Every domain:
+domain_members:
+  children:
+    airocorp_domain_members:
+
+# File sharing groups
+file_shares:
+  children:
+    airocorp_file_shares:

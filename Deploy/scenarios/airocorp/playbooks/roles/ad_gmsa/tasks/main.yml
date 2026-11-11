@@ -21,9 +21,9 @@
     ansible_become_password: "{{ domain_password }}"
 
 
-- name: Servers of this lab that run under a gMSA
+- name: Servers of this domain and of this lab that run under a gMSA
   ansible.builtin.set_fact:
-    computers_to_create: "{{ ((security_groups | map(attribute='groups', default=[]) | flatten | map('extract', groups) | flatten) + (security_groups | map(attribute='hosts', default=[]) | select | flatten)) | unique | intersect(lab_hosts) }}"
+    computers_to_create: "{{ ((security_groups | map(attribute='groups', default=[]) | flatten | map('extract', groups) | flatten) + (security_groups | map(attribute='hosts', default=[]) | select | flatten)) | unique | intersect(groups[domain_group]) | intersect(lab_hosts) }}"
   # Created before the domain join: the servers are already in the gMSA groups when they join,
   # so the reboot that follows the join gives them a Kerberos ticket that lists these groups
 

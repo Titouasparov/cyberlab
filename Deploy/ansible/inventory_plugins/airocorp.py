@@ -1,0 +1,230 @@
+from ansible.errors import AnsibleParserError
+from ansible.plugins.inventory import BaseInventoryPlugin
+import glob
+import subprocess
+import os
+import ipaddress
+
+NAT_SOURCES = ["10.0.0.0/8"]
+
+DOCUMENTATION = r"""
+    name: airocorp
+    short_description: Builds the lab inventory from the Terraform outputs
+    description:
+      - Runs C(terraform output -json) in C(Deploy/Terraform/<provider>/*-vms) and reads the C(lab) output.
+      - Each VM is added to C(group_<group>), to C(<os>_hosts) and to the Ansible groups mapped to its role in O(role_file).
+      - The border and the group routers are also added to C(vyos), C(lab_border) / C(lab_routers), with their VyOS variables.
+      - The inventory source file must be named C(tf_inventory.yaml) or C(tf_inventory.yml).
+    options:
+      plugin:
+        description: Name of the plugin, must be C(airocorp).
+        required: true
+        choices: ['airocorp']
+      provider:
+        description: Provider directory under C(Deploy/Terraform) that holds the C(*-vms) stack.
+        type: str
+        default: esxi
+        choices: ['esxi', 'proxmox']
+      role_file:
+        description:
+          - Path to a YAML or JSON file mapping each lab role (the C(role) field of a Terraform VM) to a list of Ansible groups.
+          - A relative path is resolved from the directory of the inventory source file, not from the current directory.
+          - "Example: C({\"airocorp_sql\": [\"mssql_servers\", \"airocorp_domain_members\"]})."
+        type: str
+        required: true
+"""
+
+EXAMPLES = r"""
+# scenarios/airocorp/inventory/tf_inventory.yaml
+plugin: airocorp
+provider: esxi
+role_file: ../lab_roles.json   # -> scenarios/airocorp/lab_roles.json
+"""
+
+
+class InventoryModule(BaseInventoryPlugin):
+
+    NAME = 'airocorp' 
+
+    def verify_file(self, path):
+        """Accept only inventory sources named tf_inventory.yaml / tf_inventory.yml."""
+        valid = False
+        if super(InventoryModule, self).verify_file(path):
+            if path.endswith(('tf_inventory.yaml', 'tf_inventory.yml')):
+                valid = True
+        return valid
+
+    def parse(self, inventory, loader, path, cache=True):
+        super().parse(inventory, loader, path, cache)
+        # load tf_inventory.yaml and validate it against the options declared in DOCUMENTATION
+        self._read_config_data(path)
+
+        # path = Deploy/scenarios/<scenario>/inventory/tf_inventory.yaml -> Deploy/
+        config_dir = os.path.dirname(os.path.abspath(path))
+        deploy_dir = os.path.normpath(os.path.join(config_dir, '..', '..', '..'))
+
+        provider_name = self.get_option('provider')
+        role_file = self.get_option("role_file")
+
+        # esxi/03-vms, proxmox/02-vms
+        matches = glob.glob(os.path.join(deploy_dir, 'Terraform', provider_name, '*-vms'))
+        if len(matches) != 1:
+            raise AnsibleParserError(
+                f"Expected exactly one Terraform *-vms directory for '{provider_name}', found: {matches}"
+            )
+        tf_dir = matches[0]
+        
+        result = subprocess.run(
+            ['terraform', 'output', '-json'],
+            cwd=tf_dir,
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        facts = loader.load(result.stdout)["lab"]["value"]
+        roles = loader.load_from_file(os.path.join(config_dir, os.path.expanduser(role_file)))
+
+        for vm in facts["vms"].values():
+            hostname = vm["name"]
+            self.inventory.add_host(hostname)
+            # first NIC: transit for the routers, WAN for the border
+            self.inventory.set_variable(hostname, "ansible_host", self.ip(vm["nics"][0]["address"]))
+            if vm["group"]:
+                self.add_to_group(hostname, f"group_{vm['group']}")
+
+            if vm["kind"] == "border":
+                for key, value in self.border_vars(facts).items():
+                    self.inventory.set_variable(hostname, key, value)
+                self.add_to_group(hostname, "vyos")
+                self.add_to_group(hostname, "lab_border")
+            elif vm["kind"] == "router":
+                for key, value in self.router_vars(vm, facts).items():
+                    self.inventory.set_variable(hostname, key, value)
+                self.add_to_group(hostname, "vyos")
+                self.add_to_group(hostname, "lab_routers")
+            else:
+                self.add_machine(vm, roles)
+
+        # the routers are only reachable through the border
+        if "border" in facts["vms"]:
+            border_ip = self.ip(facts["vms"]["border"]["nics"][0]["address"])
+            proxy_command = (
+                "ssh -W %h:%p -q -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "
+                f"vyos@{border_ip}"
+            )
+            self.inventory.add_group("lab_routers")
+            self.inventory.set_variable("lab_routers", "ansible_paramiko_proxy_command", proxy_command)
+
+    @staticmethod
+    def ip(address):
+        """'10.10.30.10/24' -> '10.10.30.10'"""
+        return str(ipaddress.ip_interface(address).ip)
+
+    def add_to_group(self, hostname, group):
+        """add_host() fails if the group does not exist yet."""
+        self.inventory.add_group(group)
+        self.inventory.add_host(hostname, group)
+
+    def add_machine(self, vm, roles):
+        hostname = vm["name"]
+        if vm["role"] not in roles:
+            raise AnsibleParserError(f"Role '{vm['role']}' of {hostname} is missing from the role file")
+        for group in roles[vm["role"]]:
+            self.add_to_group(hostname, group)
+        self.add_to_group(hostname, f"{vm['os']}_hosts")
+
+        self.inventory.set_variable(hostname, "ansible_user", vm["admin_user"])
+        self.inventory.set_variable(hostname, "ansible_password", vm["admin_password"])
+
+    def border_vars(self,facts):
+        """vyos_base variables of the border: one VIF on the trunk and one route per group."""
+        transits = sorted(
+            (net for net in facts["networks"].values() if net["subnet"] == "transit"),
+            key=lambda net: net["vlan"],
+        )
+        wan_address = facts["vms"]["border"]["nics"][0]["address"]
+        return {
+            "vyos_interfaces_l3": {
+                "eth0": {
+                    "name": "wan",
+                    "address": wan_address,
+                    "subnet": str(ipaddress.ip_interface(wan_address).network),
+                },
+                "eth1": {
+                    "name": "trunk",
+                    "vifs": [
+                        {
+                            "name": net["group"],
+                            "vlan_id": net["vlan"],
+                            "address": f"{net['border_ip']}/24",
+                            "subnet": net["cidr"],
+                        }
+                        for net in transits
+                    ],
+                },
+            },
+            "vyos_static_routes": [
+                {"prefix": net["group_range"], "next_hop": net["router_ip"]}
+                for net in transits
+            ],
+            "vyos_nat_sources": NAT_SOURCES,
+            "vyos_firewall_vpn_admin_subnet": facts["vpn"]["admin_subnet"],
+            "vyos_firewall_groups": [
+                {
+                    "name": net["group"],
+                    "interface": f"eth1.{net['vlan']}",
+                    "vpn_subnet": facts["vpn"]["groups"][net["group"]]["subnet"],
+                }
+                for net in transits
+            ],
+        }
+
+    def router_vars(self,vm, facts):
+        """vyos_base variables of a group router. The NIC order gives the interface name."""
+        interfaces = {}
+        firewall_subnets = []
+        # flows are {from:<subnet_name>, to:<subnet_name>} and allow all.
+        # copy: the management flows added below are specific to this router
+        flows = [dict(flow) for flow in facts["firewall"]["subnet_flows"]]
+
+        for index, nic in enumerate(vm["nics"]):
+            net = facts["networks"][nic["network"]]
+            if net["subnet"] != "transit":
+                firewall_subnets.append({"name": net["subnet"], "interface": f"eth{index}"}) # Subnets that are subject to firewall rules
+            interface = {
+                "name": net["subnet"],
+                "address": nic["address"],
+                "subnet": net["cidr"],
+            }
+            if net["dhcp"]:
+                first_address = ipaddress.ip_network(net["cidr"]).network_address
+                interface["dns"] = facts["dns"][0]
+                interface["dhcp"] = {
+                    "subnet_id": net["subnet_id"],
+                    "range_id": 0,
+                    "dhcp_start": str(first_address + net["dhcp"]["start"]),
+                    "dhcp_stop": str(first_address + net["dhcp"]["stop"]),
+                }
+            # A management subnet wont be subject to firewall rules we create the flows for it
+            if net.get("management") is True:
+                for nic2 in vm["nics"]:
+                    if nic2["network"] != nic["network"] and "transit" not in nic2["network"]: # allow management subnets to access all other subnets except transit
+                        net2 = facts["networks"][nic2["network"]]
+                        flow = {"from": net["subnet"], "to": net2["subnet"]}
+                        if flow not in flows: # Unique elements
+                            flows.append(flow)
+            interfaces[f"eth{index}"] = interface
+        return {
+            "vyos_interfaces_l3": interfaces,
+            "vyos_firewall_subnets": firewall_subnets,
+            "vyos_firewall_student_subnets": facts["firewall"]["student_subnets"],
+            "vyos_firewall_subnet_flows": flows,
+            "vyos_firewall_vpn_subnet": facts["vpn"]["groups"][vm["group"]]["subnet"],
+            "vyos_firewall_vpn_admin_subnet": facts["vpn"]["admin_subnet"],
+            "vyos_firewall_machines": sorted(
+                str(ipaddress.ip_interface(nic["address"]).ip)
+                for other in facts["vms"].values()
+                if other["kind"] == "machine" and other["group"] == vm["group"]
+                for nic in other["nics"]
+            ),
+        }

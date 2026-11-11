@@ -15,6 +15,7 @@ scenarios/<name>/
 └── inventory/
     ├── group_vars/     # *.yml written by hand, *.json generated
     ├── host_vars/      # generated
+    ├── groups.yaml     # parent groups (children), written by hand
     └── hosts.json      # generated
 ```
 

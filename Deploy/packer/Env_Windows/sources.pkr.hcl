@@ -2,7 +2,11 @@ locals {
   # Chemins absolus : file()/templatefile() et le plugin ne resolvent pas les chemins
   # relatifs de la meme facon, abspath() evite le doublon packer/Env_Windows/packer/Env_Windows
   unattend_files_abs       = [for f in var.unattend_files : abspath("${path.root}/${f}")]
-  provisioning_scripts_abs = [for f in concat(var.provider_scripts, var.provisioning_scripts) : abspath("${path.root}/${f}")]
+  script_dir_files = var.script_directory == null ? [] : [
+    for f in sort(fileset(abspath("${path.root}/scripts/${var.script_directory}"), "*.ps1")) :
+    "scripts/${var.script_directory}/${f}"
+  ]
+  provisioning_scripts_abs = [for f in concat(var.provider_scripts, var.provisioning_scripts, local.script_dir_files) : abspath("${path.root}/${f}")]
   cloud_init_conf_abs      = abspath("${path.root}/${var.cloud_init_conf}")
 
   disk_size_mb = parseint(trimsuffix(var.disk_size, "G"), 10) * 1024
@@ -139,6 +143,7 @@ source "vmware-iso" "base-windows" {
 
   # VMware Tools
   tools_mode          = var.vmware_tools_mode
+  tools_source_path   = var.vmware_tools_mode == "attach" ? var.vmware_tools_iso : null
   tools_upload_flavor = var.vmware_tools_mode == "upload" ? "windows" : null
   tools_upload_path   = var.vmware_tools_mode == "upload" ? "C:\\Windows\\Temp\\windows.iso" : null
 

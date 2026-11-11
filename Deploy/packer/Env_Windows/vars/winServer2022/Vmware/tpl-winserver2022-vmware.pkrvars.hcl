@@ -1,3 +1,5 @@
+template_name = "tpl-win2022-server"
+
 os_iso_file = "packer/build/SERVER_EVAL_x64FRE_en-us.iso"
 
 guest_os_type = "windows2019srvnext-64"   # Server 2019 / 2022
@@ -8,6 +10,8 @@ headless = false
 provider_scripts = [
   "scripts/common/InstallVMwareTools.ps1"
 ]
+
+script_directory="dc"
 
 boot_wait     = "2s"
 boot_commands = ["<spacebar><wait><spacebar><wait><spacebar><wait><spacebar><wait><spacebar><wait><spacebar><wait><spacebar><wait><spacebar><wait><spacebar><wait><spacebar>"]

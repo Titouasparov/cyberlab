@@ -1,24 +1,7 @@
 {
-  "web": [
-    "web_servers"
-  ],
-  "dc": [
-    "domain_controllers"
-  ],
-  "sql": [
-    "airocorp_domain_members",
-    "mssql_servers"
-  ],
-  "workstation": [
-    "airocorp_domain_members",
-    "workstations"
-  ],
-  "dev": [
-    "airocorp_domain_members",
-    "dev_servers"
-  ],
-  "management":[
-    "airocorp_management",
-    "airocorp_domain_members"
-  ]
+  "airocorp_dc":   ["domain_controllers",  "airocorp_domain"],
+  "airocorp_sql":  ["mssql_servers",       "airocorp_domain_members"],
+  "airocorp_wks":  ["workstations",        "airocorp_domain_members"],
+  "airocorp_mgmt": ["airocorp_management", "airocorp_domain_members"],
+  "web":           ["web_servers"]
 }

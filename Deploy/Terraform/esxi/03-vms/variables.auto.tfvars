@@ -1,8 +1,9 @@
 datastore = "datastore1"
 
 templates = {
-  vyos          = "template-vyos-router"
-  ubuntu        = "template-ubuntu-server"
-  winserver2022 = "tpl-win2022-server"
-  winEnterprise = "tpl-win2022-enterprise"
+  vyos                = "template-vyos-router"
+  ubuntu              = "template-ubuntu-server"
+  winserver2022       = "tpl-win2022-server"
+  winEnterprise       = "tpl-win2022-enterprise"
+  winserver2022-mssql = "tpl-win2022-mssql"
 }

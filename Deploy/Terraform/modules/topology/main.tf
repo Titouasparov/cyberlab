@@ -99,6 +99,7 @@ locals {
       kind           = "border"
       os             = "vyos"
       role           = null
+      admin_user     = var.lab.default_admin_user
       admin_password = null
       template       = "vyos"
       cpus           = var.lab.border.cpus
@@ -127,6 +128,7 @@ locals {
       kind           = "router"
       os             = "vyos"
       role           = null
+      admin_user     = var.lab.default_admin_user
       admin_password = null
       template       = "vyos"
       cpus           = var.lab.router.cpus
@@ -165,6 +167,7 @@ locals {
         kind           = "machine"
         os             = machine.os
         role           = machine.role
+        admin_user     = coalesce(machine.admin_user, var.lab.default_admin_user)
         admin_password = coalesce(machine.admin_password, var.lab.default_admin_password)
         template       = machine.template
         cpus           = machine.cpus

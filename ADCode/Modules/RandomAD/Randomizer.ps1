@@ -41,3 +41,16 @@ function fetchRandomNames {
 
     return $fullNames
 }
+
+function New-RandomPassword {
+    param([int]$Length = 12)
+    $chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!#$%'
+    $bytes = [byte[]]::new($Length)
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $rng.GetBytes($bytes)
+    } finally {
+        $rng.Dispose()
+    }
+    -join ($bytes | ForEach-Object { $chars[$_ % $chars.Length] })
+}

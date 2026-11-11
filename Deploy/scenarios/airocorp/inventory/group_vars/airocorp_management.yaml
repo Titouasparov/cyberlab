@@ -1,1 +1,1 @@
-computer_ou: "OU=Workstations,OU=Devices,DC=airocorp,DC=local"
+computer_ou: "OU=Workstations,OU=Devices,{{ domain_dn }}"

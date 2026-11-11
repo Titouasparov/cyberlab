@@ -66,6 +66,11 @@
       "allowUsers": true
     },
     {
+      "name": "Shared Drive - IT",
+      "ou": "Groups/Resources",
+      "allowUsers": true
+    },
+    {
       "name": "Project Atlas",
       "ou": "Groups/Projects",
       "allowUsers": true

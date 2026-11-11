@@ -91,7 +91,7 @@ module "linux" {
   dns                = local.lab.dns
   network_interfaces = local.network_interfaces[each.key]
 
-  admin_user     = local.lab.default_admin_user
+  admin_user     = each.value.admin_user
   admin_password = each.value.admin_password
   ssh_keys       = local.lab.ssh_public_keys
 
@@ -116,7 +116,7 @@ module "windows" {
   dns                = local.lab.dns
   network_interfaces = local.network_interfaces[each.key]
 
-  admin_username = local.lab.default_admin_user
+  admin_username = each.value.admin_user
   admin_password = each.value.admin_password
 
   snippets_datastore   = var.snippets_datastore

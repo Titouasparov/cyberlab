@@ -40,7 +40,7 @@ module "vm" {
   ]
 
   commands       = each.value.commands
-  admin_user     = local.lab.default_admin_user
+  admin_user     = each.value.admin_user
   admin_password = each.value.admin_password
   ssh_keys       = local.lab.ssh_public_keys
 }

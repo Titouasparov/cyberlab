@@ -67,7 +67,8 @@ variable "lab" {
       os       = string
       template = string
       role     = optional(string)
-      # Replaces the admin_password of the lab on this machine, in every group
+      # Replace default_admin_user / default_admin_password of the lab on this machine, in every group
+      admin_user     = optional(string)
       admin_password = optional(string)
       cpus           = optional(number, 2)
       memory         = optional(number, 2048)
