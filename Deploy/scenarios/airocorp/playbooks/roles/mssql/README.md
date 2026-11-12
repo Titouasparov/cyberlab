@@ -1,38 +1,40 @@
-Role Name
-=========
+mssql
+=====
 
-A brief description of the role goes here.
+Installs SQL Server 2022 on Windows, then configures it in two independent steps:
 
-Requirements
-------------
+| Step | Tasks | Runs when |
+|---|---|---|
+| Install | `install.yml` | always (skipped if the service already exists) |
+| Impersonation chain | `impersonation.yml` | `mssql_impersonate_login` is defined |
+| Databases and roles | `databases.yml` | `mssql_databases` is not empty |
 
-Any pre-requisites that may not be covered by Ansible itself or the role should be mentioned here. For instance, if the role uses the EC2 module, it may be a good idea to mention in this section that the boto package is required.
+Each step can run on its own with `import_role` and `tasks_from`. The impersonation step creates the
+SQL login `mssql_impersonate_login`: run it before a database that gives this login a role.
 
-Role Variables
---------------
+The SQL runs through `files/invoke_sql.ps1`, as `sa`. The values (logins, passwords, names) are SQL
+parameters, never concatenated into the SQL. Each step reports `changed` only when it changed something.
 
-A description of the settable variables for this role should go here, including any variables that are in defaults/main.yml, vars/main.yml, and any variables that can/should be set via parameters to the role. Any variables that are read from other roles and/or the global scope (ie. hostvars, group vars, etc.) should be mentioned here as well.
+Variables
+---------
 
-Dependencies
-------------
+| Variable | Default | Description |
+|---|---|---|
+| `sa_password` | see `defaults/main.yml` | password of `sa` (mixed mode) |
+| `mssql_service_account` | inventory | gMSA running the service, without domain nor `$` |
+| `mssql_service_login` | `<NETBIOS>\<mssql_service_account>$` | its login |
+| `mssql_impersonate_login` / `mssql_impersonate_password` | undefined | SQL login that can impersonate the service account, which can impersonate `sa` |
+| `mssql_databases` | `[]` | `- name: <db>` with `members: [{login: <existing login>, roles: [db_datareader, ...]}]` |
 
-A list of other roles hosted on Galaxy should go here, plus any details in regards to parameters that may need to be set for other roles, or variables that are used from other roles.
-
-Example Playbook
-----------------
-
-Including an example of how to use your role (for instance, with variables passed in as parameters) is always nice for users too:
-
-    - hosts: servers
-      roles:
-         - { role: username.rolename, x: 42 }
-
-License
+Example
 -------
 
-BSD
-
-Author Information
-------------------
-
-An optional section for the role authors to include contact information, or a website (HTML is not allowed).
+```yaml
+mssql_impersonate_login: app_airocorp
+mssql_impersonate_password: "..."
+mssql_databases:
+  - name: airocorp
+    members:
+      - login: app_airocorp
+        roles: [db_datareader, db_datawriter]
+```

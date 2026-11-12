@@ -14,7 +14,8 @@ locals {
 
     # if yes we render it
     templatefile("${path.module}/scripts/${script_name}", {
-      ip_address = var.ip_address
+      ip_address = var.nics[0].address
+      nics       = var.nics
     })
     :
     # if not we copy it
@@ -57,10 +58,16 @@ resource "proxmox_virtual_environment_vm" "windows_vm" {
     dedicated = var.memory
   }
 
+  agent {
+    wait_for_ip {
+      disabled = !var.wait_for_ip
+    }
+  }
+
 
   # Network configuration
   dynamic "network_device" {
-    for_each = var.network_interfaces
+    for_each = var.nics
     content {
       bridge      = network_device.value.bridge
       model       = network_device.value.model
@@ -86,11 +93,14 @@ resource "proxmox_virtual_environment_vm" "windows_vm" {
       password = var.admin_password
     }
 
-    # Static ip
-    ip_config {
-      ipv4 {
-        address = var.ip_address
-        gateway = var.gateway
+    # One block per NIC with an address ("dhcp" or CIDR), the gateway on the first one
+    dynamic "ip_config" {
+      for_each = [for nic in var.nics : nic if nic.address != null]
+      content {
+        ipv4 {
+          address = ip_config.value.address
+          gateway = ip_config.key == 0 ? var.gateway : null
+        }
       }
     }
   }

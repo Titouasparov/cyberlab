@@ -19,6 +19,14 @@ L'`id` d'un groupe, d'un subnet ou d'une machine ne doit pas changer une fois d�
 
 Le `role` d'une machine (`web`, `airocorp_dc`, `airocorp_sql`…) correspond à ses groupes Ansible dans `lab_roles.json` : un groupe de rôle (`mssql_servers`, `workstations`…) et un groupe de domaine (`airocorp_domain`, `airocorp_domain_members`). Les groupes parents sont dans `inventory/groups.yaml`, écrit à la main ; pour viser le SQL d'un domaine : `mssql_servers:&airocorp_domain`.
 
+Chaque interface d'une machine (`interfaces`) a trois modes :
+
+- `{ "subnet": "intra", "host": 50 }` : adresse statique `.50`
+- `{ "subnet": "intra", "host": 50, "dhcp": true }` : l'OS est en DHCP et le routeur lui réserve toujours `.50` (réservation sur la MAC, fixée par Terraform)
+- `{ "subnet": "intra", "dhcp": true }` : bail pris dans la plage DHCP du subnet. L'adresse n'est connue qu'au démarrage : pas d'`ansible_host`, et la machine n'a pas internet pendant le déploiement
+
+Le subnet doit avoir une plage `dhcp` pour les deux derniers modes, et un `host` doit rester hors de cette plage.
+
 ## Qui fait quoi
 
 - **Terraform** crée les réseaux et les VM, avec une config VyOS minimale pour qu'Ansible puisse se connecter : hostname, IP de la première interface, route par défaut et SSH par clé. Il expose ensuite les faits (`terraform output -json lab`).

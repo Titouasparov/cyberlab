@@ -1,7 +1,23 @@
 #SPDX-License-Identifier: MIT-0
 ---
+# --- install
 iso_url: "https://download.microsoft.com/download/3/8/d/38de7036-2433-4207-8eae-06e247e17b25/SQLServer2022-x64-ENU-Dev.iso"
 iso_path: "C:\\Install\\SQLServer2022-x64-ENU-Dev.iso"
 instance_name: "MSSQLSERVER"
 sa_password: "fdjehB7bBujewn&127??.woiQ"
 task_name: "InstallSQLWithService"
+
+# gMSA running the service (mssql_service_account comes from the inventory)
+mssql_service_login: "{{ domain_name.split('.')[0] | upper }}\\{{ mssql_service_account }}$"
+
+# --- impersonation: runs when mssql_impersonate_login is defined (with mssql_impersonate_password)
+
+# --- databases
+# - name: airocorp
+#   members:
+#     - login: app_airocorp        # must already exist
+#       roles: [db_datareader, db_datawriter]
+mssql_databases: []
+
+# Where the SQL scripts are copied on the server
+mssql_scripts_dir: "C:\\Windows\\Temp\\mssql"

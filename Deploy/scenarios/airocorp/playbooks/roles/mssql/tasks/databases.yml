@@ -1,0 +1,28 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Creates the databases of mssql_databases, then gives each member login a user and its roles in
+# them. The logins must already exist (the impersonation step creates mssql_impersonate_login)
+- name: Copy the SQL scripts
+  ansible.builtin.import_tasks: sql_scripts.yml
+
+- name: Create the databases
+  ansible.windows.win_shell: "& '{{ mssql_scripts_dir }}\\invoke_sql.ps1' -File '{{ mssql_scripts_dir }}\\database.sql'"
+  environment:
+    SA_PASSWORD: "{{ sa_password }}"
+    SQL_PARAMS: "{{ {'database': item.name} | to_json }}"
+  loop: "{{ mssql_databases }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: mssql_database
+  changed_when: mssql_database.stdout | trim == 'changed'
+
+- name: Give the logins their roles in the databases
+  ansible.windows.win_shell: "& '{{ mssql_scripts_dir }}\\invoke_sql.ps1' -File '{{ mssql_scripts_dir }}\\database_member.sql' -Database '{{ item.0.name }}'"
+  environment:
+    SA_PASSWORD: "{{ sa_password }}"
+    SQL_PARAMS: "{{ {'login': item.1.login, 'roles': item.1.roles | join(',')} | to_json }}"
+  loop: "{{ mssql_databases | subelements('members', skip_missing=True) }}"
+  loop_control:
+    label: "{{ item.1.login }} -> {{ item.0.name }} ({{ item.1.roles | join(', ') }})"
+  register: mssql_database_member
+  changed_when: mssql_database_member.stdout | trim == 'changed'

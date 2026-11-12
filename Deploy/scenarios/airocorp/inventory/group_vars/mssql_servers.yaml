@@ -2,5 +2,12 @@ computer_ou: "OU=Servers,OU=Devices,{{ domain_dn }}"
 mssql_service_account: sql_svc
 # SQL login (SQL authentication, not a domain account) allowed to impersonate
 # mssql_service_account. DBeaver on the workstations is configured with it.
-mssql_impersonate_login: app_airocorp
-mssql_impersonate_password: "Air0cxrp!2026"
+mssql_impersonate_login: "{{ db_user }}"
+mssql_impersonate_password: "{{ db_password }}"
+# Databases, and the existing logins that get a user and roles in them
+mssql_databases:
+  - name: "{{ db_name }}"
+    members:
+      - login: "{{ db_user }}"
+        # db_ddladmin: Laravel creates and drops its tables (php artisan migrate:fresh)
+        roles: [db_datareader, db_datawriter, db_ddladmin]

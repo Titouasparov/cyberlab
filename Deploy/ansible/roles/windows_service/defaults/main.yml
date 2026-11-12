@@ -1,0 +1,13 @@
+---
+# Dummy service to create (it does nothing): service_name is required
+service_name: ""
+service_display_name: "{{ service_name }}"
+service_description: ""
+service_path: "C:\\Services\\{{ service_name }}"  # install directory, the binary is <service_name>.exe
+service_account: LocalSystem      # or NT SERVICE\<name> (virtual account), DOMAIN\gmsa$, DOMAIN\user
+service_password: ""              # only for a regular user account
+service_start_mode: auto          # auto, delayed, manual or disabled
+service_acl: []                   # [{path, user, rights}]: allow, inherited by the subfolders
+
+# C# compiler of the .NET Framework 4, present on every Windows
+service_csc: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe

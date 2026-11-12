@@ -25,6 +25,27 @@
         state: present
         enabled: true
 
+    # In a VM, sleep cuts the network: RDP sessions and Ansible lose the machine.
+    # Policy keys (as the GPO writes them): they win over the active power plan. 0 = never
+    - name: Never sleep, hibernate nor turn the display off
+      ansible.windows.win_regedit:
+        path: "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\{{ item.guid }}"
+        name: "{{ item.name }}"
+        data: 0
+        type: dword
+      loop:
+        # sleep after
+        - { guid: 29F6C1DB-86DA-48C5-9FDB-F2B67B1F44DA, name: ACSettingIndex }
+        - { guid: 29F6C1DB-86DA-48C5-9FDB-F2B67B1F44DA, name: DCSettingIndex }
+        # hibernate after
+        - { guid: 9D7815A6-7EE4-497E-8888-515A05F02364, name: ACSettingIndex }
+        - { guid: 9D7815A6-7EE4-497E-8888-515A05F02364, name: DCSettingIndex }
+        # turn the display off after
+        - { guid: 3C0BC021-C8A8-4E07-A973-6B14CBCB2B7E, name: ACSettingIndex }
+        - { guid: 3C0BC021-C8A8-4E07-A973-6B14CBCB2B7E, name: DCSettingIndex }
+      loop_control:
+        label: "{{ item.guid }} {{ item.name }}"
+
     # So that their first RDP session skips "Setting everything up for you"
     - name: Do the first logon of the workstation users
       ansible.builtin.include_role:

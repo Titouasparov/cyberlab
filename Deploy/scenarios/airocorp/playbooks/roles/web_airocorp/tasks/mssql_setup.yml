@@ -1,0 +1,79 @@
+---
+# SQL Server of the lab (sql01): the database and the SQL login are created by the mssql role
+# (mssql_databases, mssql_impersonate_login), which must run first. Here, only the client side:
+# Microsoft ODBC driver 18 + the PHP extensions sqlsrv / pdo_sqlsrv, built with PIE (PHP Installer for
+# Extensions, which replaces PECL) from the Packagist packages of Microsoft
+- name: Find the SQL Server of the lab
+  ansible.builtin.set_fact:
+    web_mssql_server: "{{ groups['mssql_servers'] | default([]) | intersect(lab_hosts) | first | default('') }}"
+
+- name: Check that the lab has a SQL Server
+  ansible.builtin.assert:
+    that: web_mssql_server | length > 0
+    fail_msg: "db_engine is mssql but the group mssql_servers has no host in {{ lab_name }}"
+    quiet: true
+
+- name: Add the Microsoft repository
+  ansible.builtin.apt:
+    deb: "https://packages.microsoft.com/config/ubuntu/{{ ansible_facts['distribution_version'] }}/packages-microsoft-prod.deb"
+    state: present
+
+- name: Install the ODBC driver and what PIE needs to build the extensions
+  ansible.builtin.apt:
+    name:
+      - msodbcsql18
+      - unixodbc-dev
+      - php8.5-dev
+      # sqlsrv / pdo_sqlsrv are C++: without g++ the configure step fails
+      - g++
+      - make
+    state: present
+    update_cache: true
+  environment:
+    ACCEPT_EULA: "Y"
+
+- name: Install PIE
+  ansible.builtin.get_url:
+    url: "https://github.com/php/pie/releases/download/{{ web_pie_version }}/pie.phar"
+    dest: /usr/local/bin/pie
+    mode: "0755"
+
+- name: Find the PHP extension directory
+  ansible.builtin.command: php-config8.5 --extension-dir
+  register: web_php_extension_dir
+  changed_when: false
+
+# PIE builds the extension, installs the .so, writes /etc/php/8.5/mods-available/<ext>.ini (with the
+# priority of the package: pdo_sqlsrv loads after pdo) and enables it for the CLI and Apache
+# (mod_php is installed before). Apache only loads it after a restart.
+# --no-interaction: otherwise PIE asks questions (e.g. to install missing build tools) and, without a
+# terminal, the task waits forever instead of failing
+- name: Build, install and enable the sqlsrv and pdo_sqlsrv extensions
+  become: true
+  ansible.builtin.command: >-
+    pie install --no-interaction --with-php-config=/usr/bin/php-config8.5
+    microsoft/{{ item }}:{{ web_sqlsrv_version }}
+  args:
+    creates: "{{ web_php_extension_dir.stdout }}/{{ item }}.so"
+  loop:
+    - sqlsrv
+    - pdo_sqlsrv
+  notify: Restart Apache
+
+# The sqlsrv options of the application are commented out: without them the ODBC driver 18 refuses
+# the self-signed certificate of SQL Server (DB_ENCRYPT / DB_TRUST_SERVER_CERTIFICATE in the .env)
+- name: Let the .env set the encryption of the SQL Server connection
+  ansible.builtin.replace:
+    path: "{{ web_root }}/config/database.php"
+    regexp: "^(\\s*)// ('{{ item }}' => env)"
+    replace: "\\1\\2"
+  loop:
+    - encrypt
+    - trust_server_certificate
+
+- name: Connection used by the .env
+  ansible.builtin.set_fact:
+    web_db:
+      connection: sqlsrv
+      host: "{{ hostvars[web_mssql_server].ansible_host }}"
+      port: 1433

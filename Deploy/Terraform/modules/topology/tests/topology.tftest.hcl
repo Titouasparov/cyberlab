@@ -287,3 +287,105 @@ run "rejects_unknown_group_in_only_for_groups" {
   }
   expect_failures = [var.lab]
 }
+
+run "dhcp_interfaces" {
+  command = apply
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      subnets                = { intra = { id = 30, dhcp = { start = 100, stop = 200 } } }
+      machines = {
+        wks = {
+          id         = 10
+          os         = "windows"
+          template   = "win"
+          interfaces = [{ subnet = "intra", host = 50, dhcp = true }, { subnet = "intra", dhcp = true }]
+        }
+        srv = { id = 11, os = "linux", template = "ubuntu", interfaces = [{ subnet = "intra", host = 10 }] }
+      }
+    }
+  }
+
+  assert {
+    condition = (
+      output.vms["alpha/wks"].nics[0].dhcp == true && output.vms["alpha/wks"].nics[0].address == "10.10.30.50/24" &&
+      output.vms["alpha/wks"].nics[1].dhcp == true && output.vms["alpha/wks"].nics[1].address == null
+    )
+    error_message = "A reservation keeps its address, a pure lease has none"
+  }
+  assert {
+    condition     = output.vms["alpha/srv"].nics[0].dhcp == false && output.vms["alpha/srv"].nics[0].address == "10.10.30.10/24"
+    error_message = "A host without dhcp stays static"
+  }
+  # Must stay the formula of the ESXi vm module, or the Linux VMs already deployed get a new MAC
+  assert {
+    condition = output.vms["alpha/srv"].nics[0].mac == format(
+      "00:50:56:%02x:%s:%s",
+      parseint(substr(sha256("alpha-srv/0"), 0, 2), 16) % 64,
+      substr(sha256("alpha-srv/0"), 2, 2),
+      substr(sha256("alpha-srv/0"), 4, 2),
+    )
+    error_message = "The MAC is derived from <vm name>/<nic index>"
+  }
+  assert {
+    condition = (
+      output.vms["alpha/wks"].nics[0].mac != output.vms["alpha/wks"].nics[1].mac &&
+      output.vms["alpha/router"].nics[1].mac == format(
+        "00:50:56:%02x:%s:%s",
+        parseint(substr(sha256("alpha-router/1"), 0, 2), 16) % 64,
+        substr(sha256("alpha-router/1"), 2, 2),
+        substr(sha256("alpha-router/1"), 4, 2),
+      ) &&
+      length(distinct([for nic in output.vms["border"].nics : nic.mac])) == 2
+    )
+    error_message = "One MAC per NIC, VyOS included (VyOS pins its interface names to them)"
+  }
+}
+
+run "rejects_interface_without_host_or_dhcp" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      subnets                = { intra = { id = 30, dhcp = { start = 100, stop = 200 } } }
+      machines               = { wks = { id = 10, os = "linux", template = "ubuntu", interfaces = [{ subnet = "intra" }] } }
+    }
+  }
+  expect_failures = [var.lab]
+}
+
+run "rejects_dhcp_on_subnet_without_range" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      subnets                = { intra = { id = 30 } }
+      machines               = { wks = { id = 10, os = "linux", template = "ubuntu", interfaces = [{ subnet = "intra", dhcp = true }] } }
+    }
+  }
+  expect_failures = [var.lab]
+}
+
+run "rejects_host_inside_the_dhcp_range" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      subnets                = { intra = { id = 30, dhcp = { start = 100, stop = 200 } } }
+      machines               = { wks = { id = 10, os = "linux", template = "ubuntu", interfaces = [{ subnet = "intra", host = 150, dhcp = true }] } }
+    }
+  }
+  expect_failures = [var.lab]
+}

@@ -20,12 +20,6 @@ variable "template_id" {
   type        = number
 }
 
-variable "ip_address" {
-  description = "IP address to assign to the VM"
-  type        = string
-  default     = "dhcp"
-}
-
 variable "cpu_cores" {
   type    = number
   default = 2
@@ -47,14 +41,23 @@ variable "gateway" {
   default     = null
 }
 
-variable "network_interfaces" {
-  type = map(object({
+variable "nics" {
+  description = "NICs in order, hardware and IP configuration of each one. address: CIDR, \"dhcp\", or null to leave the NIC out of the cloud-init IP configuration"
+  type = list(object({
     bridge      = string
     vlan_tag    = optional(number)
     model       = optional(string, "virtio")
     mac_address = optional(string)
+    address     = optional(string)
   }))
-  default = {}
+
+  # The ip_config blocks are positional: the n-th block configures the n-th NIC
+  validation {
+    condition = alltrue([
+      for index, nic in var.nics : nic.address != null || alltrue([for later in slice(var.nics, index, length(var.nics)) : later.address == null])
+    ])
+    error_message = "The NICs without address must come after the NICs with one."
+  }
 }
 
 variable "cloud_init_datastore" {
@@ -105,4 +108,9 @@ variable "scripts_to_run" {
   description = "Script list to run"
   type        = list(string)
   default     = []
+}
+
+variable "wait_for_ip" {
+  type = bool
+  default = true
 }

@@ -72,9 +72,12 @@ variable "lab" {
       admin_password = optional(string)
       cpus           = optional(number, 2)
       memory         = optional(number, 2048)
+      # host only: static address. dhcp only: lease from the router range.
+      # Both: the OS uses DHCP and the router always hands out this host (reservation on the MAC)
       interfaces = list(object({
         subnet = string
-        host   = number
+        host   = optional(number)
+        dhcp   = optional(bool, false)
       }))
       only_for_groups = optional(list(string))
     }))
@@ -165,21 +168,51 @@ variable "lab" {
     error_message = "only_for_groups references a group that is not defined in groups."
   }
 
+  validation {
+    condition = alltrue(flatten([
+      for machine in var.lab.machines : [for nic in machine.interfaces : nic.host != null || nic.dhcp]
+    ]))
+    error_message = "A machine interface needs a host, dhcp = true, or both."
+  }
+
   # .1 is the router
   validation {
     condition = alltrue(flatten([
-      for machine in var.lab.machines : [for nic in machine.interfaces : nic.host >= 2 && nic.host <= 254]
+      for machine in var.lab.machines : [for nic in machine.interfaces : nic.host == null ? true : nic.host >= 2 && nic.host <= 254]
     ]))
     error_message = "Machine interface hosts must be between 2 and 254."
   }
 
   validation {
     condition = length(distinct(flatten([
-      for machine in var.lab.machines : [for nic in machine.interfaces : "${nic.subnet}/${nic.host}"]
+      for machine in var.lab.machines : [for nic in machine.interfaces : "${nic.subnet}/${nic.host}" if nic.host != null]
       ]))) == length(flatten([
-      for machine in var.lab.machines : machine.interfaces
+      for machine in var.lab.machines : [for nic in machine.interfaces : nic if nic.host != null]
     ]))
     error_message = "Two machine interfaces use the same address."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for machine in var.lab.machines : [
+        for nic in machine.interfaces : nic.dhcp ? try(var.lab.subnets[nic.subnet].dhcp, null) != null : true
+      ]
+    ]))
+    error_message = "A machine interface uses dhcp on a subnet without a dhcp range."
+  }
+
+  # A static address or a reservation inside the range could also be leased to another machine
+  validation {
+    condition = alltrue(flatten([
+      for machine in var.lab.machines : [
+        for nic in machine.interfaces : (
+          nic.host == null ? true :
+          try(var.lab.subnets[nic.subnet].dhcp, null) == null ? true :
+          nic.host < var.lab.subnets[nic.subnet].dhcp.start || nic.host > var.lab.subnets[nic.subnet].dhcp.stop
+        )
+      ]
+    ]))
+    error_message = "A machine interface host is inside the dhcp range of its subnet."
   }
 
   validation {

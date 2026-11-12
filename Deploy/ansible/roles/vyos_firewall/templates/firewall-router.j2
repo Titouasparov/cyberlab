@@ -14,6 +14,9 @@ set firewall group address-group LAB_INSTALLERS address {{ address }}
 set firewall ipv4 name ANY-TO-TRANSIT default-action drop
 set firewall ipv4 name ANY-TO-TRANSIT rule 5 action accept
 set firewall ipv4 name ANY-TO-TRANSIT rule 5 description 'Internet during the deployment'
+set firewall ipv4 name ANY-TO-TRANSIT rule 10 action accept
+set firewall ipv4 name ANY-TO-TRANSIT rule 10 description 'Allows machines to reach the vpn subnet'
+set firewall ipv4 name ANY-TO-TRANSIT rule 10 destination group network-group VPN_STUDENTS
 set firewall ipv4 name ANY-TO-TRANSIT rule 5 source group address-group LAB_INSTALLERS
 set firewall ipv4 name TRANSIT-TO-ADMIN default-action drop
 set firewall ipv4 name TRANSIT-TO-ADMIN rule 5 action accept

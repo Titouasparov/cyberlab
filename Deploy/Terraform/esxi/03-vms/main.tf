@@ -36,6 +36,8 @@ module "vm" {
     for nic in each.value.nics : {
       network = local.network_names[nic.network]
       address = nic.address
+      dhcp    = nic.dhcp
+      mac     = nic.mac
     }
   ]
 

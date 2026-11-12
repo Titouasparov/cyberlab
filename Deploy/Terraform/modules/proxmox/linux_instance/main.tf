@@ -18,7 +18,7 @@ locals {
     admin_user     = var.admin_user
     admin_password = var.admin_password
     ssh_keys       = var.ssh_keys
-    nic = var.nics
+    nic            = var.nics
     gateway        = var.gateway
   }, var.template_vars)
 }
@@ -62,6 +62,9 @@ resource "proxmox_virtual_environment_vm" "linux_vm" {
 
   agent {
     enabled = var.qemu_agent
+    wait_for_ip {
+      disabled = !var.wait_for_ip
+    }
   }
 
   cpu {
@@ -73,7 +76,7 @@ resource "proxmox_virtual_environment_vm" "linux_vm" {
   }
 
   dynamic "network_device" {
-    for_each = var.network_interfaces
+    for_each = var.nics
     content {
       bridge      = network_device.value.bridge
       vlan_id     = network_device.value.vlan_tag
@@ -95,9 +98,9 @@ resource "proxmox_virtual_environment_vm" "linux_vm" {
     }
 
 
-    # If user_data_file_id is not set
+    # If network_data_path is not set. The NICs without address come last (see the validation)
     dynamic "ip_config" {
-      for_each = local.use_network_data ? [] : var.nics
+      for_each = local.use_network_data ? [] : [for nic in var.nics : nic if nic.address != null]
       content {
         ipv4 {
           address = ip_config.value.address

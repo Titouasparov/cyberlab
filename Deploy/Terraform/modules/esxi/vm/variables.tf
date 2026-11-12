@@ -49,11 +49,19 @@ variable "memory" {
 }
 
 variable "nics" {
-  description = "NICs in order. network is the port group name, address the IP in CIDR notation if any"
+  description = "NICs in order. network is the port group name, address the IP in CIDR notation if any, dhcp to let the OS use DHCP, mac the fixed MAC"
   type = list(object({
     network = string
     address = optional(string)
+    dhcp    = optional(bool, false)
+    mac     = optional(string)
   }))
+
+  # netplan finds the Linux NICs by MAC, and the router reserves the DHCP addresses on the MAC
+  validation {
+    condition     = alltrue([for nic in var.nics : (var.os != "windows" || nic.dhcp) ? nic.mac != null : true])
+    error_message = "A NIC of a Linux or VyOS VM, or a NIC using dhcp, needs a mac."
+  }
 }
 
 variable "nic_type" {

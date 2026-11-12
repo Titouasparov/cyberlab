@@ -28,6 +28,10 @@ set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 5 source group netwo
 set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 10 action accept
 set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 10 description 'Administrators'
 set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 10 source group network-group VPN_ADMIN
+
+set firewall ipv4 name {{ group.name | upper }}-TO-VPN default-action drop
+set firewall ipv4 name {{ group.name | upper }}-TO-VPN rule 5 action accept
+set firewall ipv4 name {{ group.name | upper }}-TO-VPN rule 5 destination group network-group VPN_{{ group.name | upper }}
 {% endfor %}
 
 set firewall zone wan description 'Host network and internet'
@@ -39,5 +43,6 @@ set firewall zone vpn intra-zone-filtering firewall name VPN-TO-VPN
 set firewall zone {{ group.name }} description 'Transit of group {{ group.name }}'
 set firewall zone {{ group.name }} member interface {{ group.interface }}
 set firewall zone {{ group.name }} from vpn firewall name VPN-TO-{{ group.name | upper }}
+set firewall zone vpn from {{ group.name }} firewall name {{ group.name | upper }}-TO-VPN
 set firewall zone wan from {{ group.name }} firewall name LAB-TO-WAN
 {% endfor %}

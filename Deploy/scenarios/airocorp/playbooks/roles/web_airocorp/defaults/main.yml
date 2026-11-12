@@ -1,9 +1,18 @@
-#SPDX-License-Identifier: MIT-0
 ---
-# defaults file for web_airocorp
+# Apache vhost and paths
 app_name: airocorp
 server_name: airocorp.local
 server_admin: admin@airocorp.local
 web_root: /var/www/html/airocorp
 ssl_dir: /etc/apache2/ssl/airocorp
 hsts_max_age: 15768000
+# Laravel key, the one of the archive .env
+app_key: "base64:yXT0JtMpgYaqgSzhjmoOR0EZBwAcwRE1puKo/CKwMjQ="
+
+# Database: mariadb (local, created by this role) or mssql (the SQL Server of the lab, mssql role).
+# db_name, db_user and db_password come from the inventory
+db_engine: mariadb
+
+# db_engine mssql: versions of PIE and of the Microsoft sqlsrv / pdo_sqlsrv extensions
+web_pie_version: "1.5.5"
+web_sqlsrv_version: "5.13.3"

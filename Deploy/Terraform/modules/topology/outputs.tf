@@ -14,8 +14,9 @@ output "facts" {
     admin_user = var.lab.default_admin_user
     networks   = local.networks
     dns        = var.lab.dns
-    firewall   = var.lab.firewall
-    vpn        = local.vpn
+    # nat_sources: what the border NATs to the WAN (the plugin used to hardcode it)
+    firewall = merge(var.lab.firewall, { nat_sources = [local.addressing.lab_range] })
+    vpn      = local.vpn
     vms = {
       for key, vm in local.vms : key => {
         group          = vm.group

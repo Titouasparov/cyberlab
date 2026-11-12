@@ -1,0 +1,13 @@
+#SPDX-License-Identifier: MIT-0
+---
+# invoke_sql.ps1 runs one of the .sql files as sa. The values go through SQL parameters
+# (SQL_PARAMS, a JSON object), never into the SQL text
+- name: Copy the SQL scripts
+  ansible.windows.win_copy:
+    src: "{{ item }}"
+    dest: "{{ mssql_scripts_dir }}\\"
+  loop:
+    - invoke_sql.ps1
+    - impersonation.sql
+    - database.sql
+    - database_member.sql

@@ -5,6 +5,7 @@ import subprocess
 import os
 import ipaddress
 
+# Fallback for Terraform outputs older than facts.firewall.nat_sources
 NAT_SOURCES = ["10.0.0.0/8"]
 
 DOCUMENTATION = r"""
@@ -21,10 +22,14 @@ DOCUMENTATION = r"""
         required: true
         choices: ['airocorp']
       provider:
-        description: Provider directory under C(Deploy/Terraform) that holds the C(*-vms) stack.
+        description:
+          - Provider directory under C(Deploy/Terraform) that holds the C(*-vms) stack.
+          - Set it in the inventory file or with the AIROCORP_PROVIDER environment variable; the file wins over the variable.
         type: str
         default: esxi
         choices: ['esxi', 'proxmox']
+        env:
+          - name: AIROCORP_PROVIDER
       role_file:
         description:
           - Path to a YAML or JSON file mapping each lab role (the C(role) field of a Terraform VM) to a list of Ansible groups.
@@ -88,7 +93,11 @@ class InventoryModule(BaseInventoryPlugin):
             hostname = vm["name"]
             self.inventory.add_host(hostname)
             # first NIC: transit for the routers, WAN for the border
-            self.inventory.set_variable(hostname, "ansible_host", self.ip(vm["nics"][0]["address"]))
+            # null with a pure DHCP lease: the address is only known at boot
+            if vm["nics"][0]["address"]:
+                self.inventory.set_variable(hostname, "ansible_host", self.ip(vm["nics"][0]["address"]))
+            else:
+                self.display.warning(f"{hostname}: pure DHCP lease on its first NIC, no ansible_host")
             if vm["group"]:
                 self.add_to_group(hostname, f"group_{vm['group']}")
 
@@ -142,16 +151,19 @@ class InventoryModule(BaseInventoryPlugin):
             (net for net in facts["networks"].values() if net["subnet"] == "transit"),
             key=lambda net: net["vlan"],
         )
-        wan_address = facts["vms"]["border"]["nics"][0]["address"]
+        border_nics = facts["vms"]["border"]["nics"]
+        wan_address = border_nics[0]["address"]
         return {
             "vyos_interfaces_l3": {
                 "eth0": {
                     "name": "wan",
                     "address": wan_address,
                     "subnet": str(ipaddress.ip_interface(wan_address).network),
+                    "mac": border_nics[0].get("mac"),
                 },
                 "eth1": {
                     "name": "trunk",
+                    "mac": border_nics[1].get("mac"),
                     "vifs": [
                         {
                             "name": net["group"],
@@ -167,7 +179,7 @@ class InventoryModule(BaseInventoryPlugin):
                 {"prefix": net["group_range"], "next_hop": net["router_ip"]}
                 for net in transits
             ],
-            "vyos_nat_sources": NAT_SOURCES,
+            "vyos_nat_sources": facts["firewall"].get("nat_sources", NAT_SOURCES),
             "vyos_firewall_vpn_admin_subnet": facts["vpn"]["admin_subnet"],
             "vyos_firewall_groups": [
                 {
@@ -195,6 +207,8 @@ class InventoryModule(BaseInventoryPlugin):
                 "name": net["subnet"],
                 "address": nic["address"],
                 "subnet": net["cidr"],
+                # fixed by Terraform: vyos_base pins eth<index> to it (hw-id)
+                "mac": nic.get("mac"),
             }
             if net["dhcp"]:
                 first_address = ipaddress.ip_network(net["cidr"]).network_address
@@ -204,6 +218,13 @@ class InventoryModule(BaseInventoryPlugin):
                     "range_id": 0,
                     "dhcp_start": str(first_address + net["dhcp"]["start"]),
                     "dhcp_stop": str(first_address + net["dhcp"]["stop"]),
+                    # NICs on DHCP with a host: the router always hands them out this address
+                    "static_mappings": [
+                        {"name": f"{other['name']}-nic{other_index}", "mac": other_nic["mac"], "ip": self.ip(other_nic["address"])}
+                        for other in facts["vms"].values()
+                        for other_index, other_nic in enumerate(other["nics"])
+                        if other_nic["network"] == nic["network"] and other_nic.get("dhcp") and other_nic["address"]
+                    ],
                 }
             # A management subnet wont be subject to firewall rules we create the flows for it
             if net.get("management") is True:
@@ -221,10 +242,12 @@ class InventoryModule(BaseInventoryPlugin):
             "vyos_firewall_subnet_flows": flows,
             "vyos_firewall_vpn_subnet": facts["vpn"]["groups"][vm["group"]]["subnet"],
             "vyos_firewall_vpn_admin_subnet": facts["vpn"]["admin_subnet"],
+            # Known addresses only: a pure DHCP lease is not in LAB_INSTALLERS (no internet while deploying)
             "vyos_firewall_machines": sorted(
                 str(ipaddress.ip_interface(nic["address"]).ip)
                 for other in facts["vms"].values()
                 if other["kind"] == "machine" and other["group"] == vm["group"]
                 for nic in other["nics"]
+                if nic["address"]
             ),
         }

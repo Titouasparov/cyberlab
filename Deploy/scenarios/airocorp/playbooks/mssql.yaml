@@ -1,14 +1,6 @@
 ---
-- name: Download and Install Microsoft SQL Server 2022
+# Install, impersonation chain (when mssql_impersonate_login is defined) and databases (mssql_databases)
+- name: Microsoft SQL Server 2022
   hosts: mssql_servers
-
-  tasks:
-    - name: Install SQL Server
-      ansible.builtin.import_role:
-        name: mssql
-
-    - name: Let a SQL login impersonate the SQL Server service account
-      ansible.builtin.import_role:
-        name: mssql
-        tasks_from: impersonate
-      when: mssql_impersonate_login is defined
+  roles:
+    - role: mssql

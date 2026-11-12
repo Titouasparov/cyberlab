@@ -1,0 +1,39 @@
+---
+# Local MariaDB: the database and its user are created here
+- name: Install MariaDB and the PHP / Python MySQL drivers
+  ansible.builtin.apt:
+    name:
+      - mariadb-server
+      - php8.5-mysql
+      - python3-pymysql
+    state: present
+
+- name: Start and enable MariaDB
+  ansible.builtin.systemd:
+    name: mariadb
+    state: started
+    enabled: true
+
+- name: Create the database of the application
+  community.mysql.mysql_db:
+    name: "{{ db_name }}"
+    state: present
+    login_unix_socket: /run/mysqld/mysqld.sock
+
+- name: Create the user of the application
+  community.mysql.mysql_user:
+    name: "{{ db_user }}"
+    password: "{{ db_password }}"
+    priv: "{{ db_name }}.*:ALL"
+    host: localhost
+    state: present
+    login_unix_socket: /run/mysqld/mysqld.sock
+  no_log: true
+
+# localhost: PHP goes through the Unix socket, which matches the user@localhost account
+- name: Connection used by the .env
+  ansible.builtin.set_fact:
+    web_db:
+      connection: mysql
+      host: localhost
+      port: 3306

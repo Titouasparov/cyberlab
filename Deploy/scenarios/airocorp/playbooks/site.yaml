@@ -22,6 +22,9 @@
 - name: SQL Server
   ansible.builtin.import_playbook: mssql.yaml
 
+- name: SQL Server backup service
+  ansible.builtin.import_playbook: mssql_backup.yaml
+
 - name: DBeaver on the workstations
   ansible.builtin.import_playbook: dbeaver.yaml
 

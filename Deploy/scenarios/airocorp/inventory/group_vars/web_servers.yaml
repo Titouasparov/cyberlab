@@ -1,3 +1,4 @@
 db_name: airocorp
-db_user: airocorp
-db_password: "ZJd7Zkc@skz1sds&1v!s"
+db_user: app_airocorp
+db_password: "Air0cxrp!2026"
+db_engine: mssql

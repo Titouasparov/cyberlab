@@ -36,24 +36,23 @@ variable "qemu_agent" {
   default     = true
 }
 
-variable "network_interfaces" {
-  description = "Interface list"
-  type = map(object({
+variable "nics" {
+  description = "NICs in order, hardware and IP configuration of each one. address: CIDR, \"dhcp\", or null to leave the NIC out of the cloud-init IP configuration"
+  type = list(object({
     bridge      = string
     vlan_tag    = optional(number)
     model       = optional(string, "virtio")
     mac_address = optional(string)
+    address     = optional(string)
   }))
-  default = {}
-}
 
-variable "nics" {
-  description = "Network interfaces configuration"
-  type = list(object({
-    network = optional(string)
-    address = optional(string, "dhcp")
-  }))
-  default = [{}]
+  # The ip_config blocks are positional: the n-th block configures the n-th NIC
+  validation {
+    condition = alltrue([
+      for index, nic in var.nics : nic.address != null || alltrue([for later in slice(var.nics, index, length(var.nics)) : later.address == null])
+    ])
+    error_message = "The NICs without address must come after the NICs with one."
+  }
 }
 
 variable "dns" {
@@ -113,4 +112,9 @@ variable "cloud_init_datastore" {
   description = "Datastore for the cloud-init drive"
   type        = string
   default     = "local-lvm"
+}
+
+variable "wait_for_ip" {
+  type = bool
+  default = true
 }

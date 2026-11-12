@@ -1,0 +1,38 @@
+---
+- name: Create the install directory
+  ansible.windows.win_file:
+    path: "{{ service_path }}"
+    state: directory
+
+- name: Copy the source of the dummy service
+  ansible.windows.win_copy:
+    src: DummyService.cs
+    dest: "{{ service_path }}\\DummyService.cs"
+
+- name: Compile the binary of the service
+  ansible.windows.win_command: >-
+    "{{ service_csc }}" /nologo /target:winexe /reference:System.ServiceProcess.dll
+    /out:"{{ service_path }}\{{ service_name }}.exe" "{{ service_path }}\DummyService.cs"
+  args:
+    creates: "{{ service_path }}\\{{ service_name }}.exe"
+
+- name: Set the ACL
+  ansible.windows.win_acl:
+    path: "{{ item.path }}"
+    user: "{{ item.user }}"
+    rights: "{{ item.rights }}"
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
+    propagation: None
+  loop: "{{ service_acl }}"
+
+- name: Create and start the service
+  ansible.windows.win_service:
+    name: "{{ service_name }}"
+    path: '"{{ service_path }}\{{ service_name }}.exe"'
+    display_name: "{{ service_display_name }}"
+    description: "{{ service_description }}"
+    username: "{{ service_account }}"
+    password: "{{ service_password | default(omit, true) }}"
+    start_mode: "{{ service_start_mode }}"
+    state: started

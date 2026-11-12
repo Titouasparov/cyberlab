@@ -1,0 +1,63 @@
+---
+# Dummy "backup" service on the SQL Server: it does nothing, the lab only needs a service there
+- name: Configure SQL Server backup service and permissions
+  hosts: mssql_servers
+  gather_facts: false
+
+  vars:
+    service_name: "AirocorpSqlBackup"
+    service_account_name: "sql_svc$"
+
+  tasks:
+    - name: Install backup service
+      include_role:
+        name: windows_service
+      vars:
+        service_display_name: "Airocorp SQL Server backup"
+        service_description: "Backs up the Airocorp databases"
+
+    - name: Make the service accessible to service_account
+      block:
+        - name: Get account's SID from DC
+          microsoft.ad.object_info:
+            domain_username: "{{ domain_username }}"
+            domain_password: "{{ domain_password }}"
+            domain_server: "{{ domain_dcs[0] }}"
+            filter: "sAMAccountName -eq '{{ service_account_name }}'"
+            properties: ["objectSid"]
+          register: ad_account_info
+          delegate_to: "{{ domain_dcs[0] }}"
+
+        - name: Check that the account exists
+          ansible.builtin.assert:
+            that: ad_account_info.objects | length == 1
+            fail_msg: "Compte {{ service_account_name }} introuvable dans l'AD"
+
+        - name: Adding rights
+          ansible.windows.win_shell: |
+            $serviceName = "{{ service_name }}"
+            $sid = "{{ ad_account_info.objects[0].objectSid.Sid }}"
+            $ace = "(A;;CCDCLCSWRPWPDTLOCRRC;;;$sid)"
+
+            $sddl = (& sc.exe sdshow $serviceName | Where-Object { $_ -match '^D:' }) -join ''
+            if (-not $sddl) { throw "Impossible de lire le SDDL du service $serviceName" }
+
+            # Check if ace already exists
+            if ($sddl -match [regex]::Escape(";;;$sid)")) {
+                Write-Output "UNCHANGED"
+                exit 0
+            }
+
+            # Add the ACE at the end of the  DACL, before (S:)
+            $idx = $sddl.IndexOf('S:')
+            if ($idx -ge 0) { $newSddl = $sddl.Insert($idx, $ace) }
+            else             { $newSddl = $sddl + $ace }
+
+            Write-Output "Old SDDL  : $sddl"
+            Write-Output "New SDDL : $newSddl"
+
+            & sc.exe sdset $serviceName $newSddl
+            if ($LASTEXITCODE -ne 0) { throw "sc.exe sdset failed (code $LASTEXITCODE)" }
+            Write-Output "CHANGED"
+          register: sddl_result
+          changed_when: "'CHANGED' in sddl_result.stdout"
