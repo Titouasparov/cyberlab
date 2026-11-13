@@ -1,4 +1,3 @@
--- Parameters: @login, @login_password, @service_login (DOMAIN\gmsa$)
 -- @login (SQL login) can impersonate @service_login, which can impersonate sa.
 -- Returns 1 when something changed.
 SET NOCOUNT ON;
@@ -19,34 +18,14 @@ BEGIN
     SET @changed = 1;
 END
 
--- gMSA running the service
-IF SUSER_ID(@service_login) IS NULL
-BEGIN
-    SET @sql = N'CREATE LOGIN ' + QUOTENAME(@service_login) + N' FROM WINDOWS';
-    EXEC (@sql);
-    SET @changed = 1;
-END
-
--- @login -> @service_login
+-- @login -> sa
 IF NOT EXISTS (
     SELECT 1 FROM sys.server_permissions
     WHERE class = 101 AND permission_name = N'IMPERSONATE' AND state = 'G'
-      AND grantee_principal_id = SUSER_ID(@login) AND major_id = SUSER_ID(@service_login)
+      AND grantee_principal_id = SUSER_ID(@login) AND major_id = SUSER_ID(N'sa')
 )
 BEGIN
-    SET @sql = N'GRANT IMPERSONATE ON LOGIN::' + QUOTENAME(@service_login) + N' TO ' + QUOTENAME(@login);
-    EXEC (@sql);
-    SET @changed = 1;
-END
-
--- @service_login -> sa
-IF NOT EXISTS (
-    SELECT 1 FROM sys.server_permissions
-    WHERE class = 101 AND permission_name = N'IMPERSONATE' AND state = 'G'
-      AND grantee_principal_id = SUSER_ID(@service_login) AND major_id = SUSER_ID(N'sa')
-)
-BEGIN
-    SET @sql = N'GRANT IMPERSONATE ON LOGIN::[sa] TO ' + QUOTENAME(@service_login);
+    SET @sql = N'GRANT IMPERSONATE ON LOGIN::[sa] TO ' + QUOTENAME(@login);
     EXEC (@sql);
     SET @changed = 1;
 END

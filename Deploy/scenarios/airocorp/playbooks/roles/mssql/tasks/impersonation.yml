@@ -1,15 +1,15 @@
 #SPDX-License-Identifier: MIT-0
 ---
 # Impersonation chain: the SQL login mssql_impersonate_login (SQL authentication, not a domain
-# account) can impersonate the gMSA running the service, which can itself impersonate sa
+# account) can  impersonate sa
 - name: Copy the SQL scripts
   ansible.builtin.import_tasks: sql_scripts.yml
 
-- name: Create the SQL login and the chain login -> service account -> sa
+- name: Create the SQL login and the chain login -> sa
   ansible.windows.win_shell: "& '{{ mssql_scripts_dir }}\\invoke_sql.ps1' -File '{{ mssql_scripts_dir }}\\impersonation.sql'"
   environment:
     SA_PASSWORD: "{{ sa_password }}"
-    SQL_PARAMS: "{{ {'login': mssql_impersonate_login, 'login_password': mssql_impersonate_password, 'service_login': mssql_service_login} | to_json }}"
+    SQL_PARAMS: "{{ {'login': mssql_impersonate_login, 'login_password': mssql_impersonate_password} | to_json }}"
   register: mssql_impersonation
   changed_when: mssql_impersonation.stdout | trim == 'changed'
   no_log: true
