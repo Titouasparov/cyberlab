@@ -4,9 +4,6 @@
 - name: Workstations
   hosts: workstations
 
-  vars:
-    domain_short_name: "{{ domain_name.split('.')[0] | upper }}"
-
   tasks:
     - name: Allow Remote Desktop
       ansible.windows.win_regedit:
@@ -58,3 +55,26 @@
         loop_var: workstation_user
         label: "{{ workstation_user.name }}"
 
+    # CredSSP from the workstation to the targets of winrm_sessions (allow), by short name or by FQDN
+    - name: Delegate the credentials to the targets of the WinRM sessions with CredSSP
+      ansible.builtin.import_role:
+        name: windows_security
+        tasks_from: winrm_credssp_client
+      vars:
+        credssp_stations: "{{ winrm_sessions | default([]) | map(attribute='target') | unique }}"
+        winrm_credssp_delegate_to: "{{ credssp_stations + (credssp_stations | map('regex_replace', '$', '.' ~ domain_name) | list) }}"
+
+    # An admin keeps a CredSSP session open to the targets of winrm_sessions. The user may
+    # open it as a member of RM_<TARGET> (ad_objects.yaml, GPO GRP_SRV_RemoteManagement)
+    - name: Keep the CredSSP sessions open
+      ansible.builtin.include_role:
+        name: winrm_connection
+      vars:
+        winrm_connection_target: "{{ session.target }}"
+        winrm_connection_user: "{{ domain_short_name }}\\{{ session.user }}"
+        winrm_connection_password: "{{ session.password }}"
+        winrm_connection_task_name: "winrmConnection_{{ session.target }}"
+      loop: "{{ winrm_sessions | default([]) }}"
+      loop_control:
+        loop_var: session
+        label: "{{ session.user }} -> {{ session.target }}"

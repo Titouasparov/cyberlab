@@ -26,6 +26,12 @@ build {
     destination = "C:\\Program Files\\Cloudbase Solutions\\Cloudbase-Init\\conf\\cloudbase-init.conf"
   }
 
+  # Breakpoint allowing for disabling tamper protection if needed
+  provisioner "breakpoint" {
+    disable = true # set to false to enable the breakpoint
+    note = "Disable tamper protection : do it manually"
+  }
+
   # sysprep the machine to prepare it for templating (ie removing the SID and other unique identifiers)
   # Proxmox : sysprep here then packer will stop and convert to template
   provisioner "powershell" {

@@ -85,7 +85,11 @@
       "allowUsers": false
     },
     {
-      "path": "Groups/Servers",
+      "path": "Groups/Computers",
+      "allowUsers": false
+    },
+    {
+      "path": "Groups/Permissions",
       "allowUsers": false
     }
   ]

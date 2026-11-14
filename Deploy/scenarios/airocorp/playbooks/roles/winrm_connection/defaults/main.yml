@@ -1,0 +1,8 @@
+---
+# Required: winrm_connection_target, winrm_connection_user (DOMAIN\user), winrm_connection_password
+# The task runs at boot without a logged on user: SYSTEM needs no password
+winrm_connection_run_as: SYSTEM
+winrm_connection_task_name: winrmConnection
+winrm_connection_script_path: 'C:\ProgramData\Lab\{{ winrm_connection_task_name }}.ps1'
+# Seconds a session stays open before it is opened again
+winrm_connection_interval: 300

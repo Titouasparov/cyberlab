@@ -17,3 +17,8 @@
     $BasePath = "C:\Users\{{ ansible_user }}\Documents\ADCode"
     Import-Module "$BasePath\Modules\randomAD\randomAD.psm1"
     genAD -FromJson "$BasePath\log\out.json" -DomainName "{{ domain_name }}"
+
+# After the OUs exist: the GPOs are linked to them
+- name: Import the GPOs
+  ansible.builtin.include_tasks: import_gpos.yml
+  when: gpos | default([]) | length > 0

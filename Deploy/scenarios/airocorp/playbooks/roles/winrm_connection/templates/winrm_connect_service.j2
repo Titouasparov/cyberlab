@@ -1,0 +1,7 @@
+$cred = [pscredential]::new('{{ winrm_connection_user | replace("'", "''") }}',
+         (ConvertTo-SecureString '{{ winrm_connection_password | replace("'", "''") }}' -AsPlainText -Force))
+while ($true) {
+    try { Invoke-Command -ComputerName '{{ winrm_connection_target }}' -Authentication Credssp `
+            -Credential $cred { Start-Sleep {{ winrm_connection_interval }} } }
+    catch { Start-Sleep 30 }
+}

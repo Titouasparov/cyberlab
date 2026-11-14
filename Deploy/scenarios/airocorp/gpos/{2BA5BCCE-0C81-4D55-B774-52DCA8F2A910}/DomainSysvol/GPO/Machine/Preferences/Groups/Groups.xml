@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}"><Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Remote Management Users" image="2" changed="2026-11-14 10:16:38" uid="{DA5784E4-AA7C-4C0B-BDDF-25265216E359}"><Properties action="U" newName="" description="" deleteAllUsers="0" deleteAllGroups="0" removeAccounts="0" groupSid="S-1-5-32-580" groupName="Remote Management Users"><Members><Member name="airocorp\RM_%ComputerName%" action="ADD" sid=""/></Members></Properties></Group>
+</Groups>

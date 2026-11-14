@@ -1,6 +1,17 @@
 ---
 # Install, impersonation chain (when mssql_impersonate_login is defined) and databases (mssql_databases)
 - name: Microsoft SQL Server 2022
-  hosts: mssql_servers
-  roles:
-    - role: mssql
+  hosts: mssql_servers:&airocorp_domain_members
+  tasks:
+    - name: initialize mssql
+      ansible.builtin.import_role:
+        name: mssql
+    - name: disable defender
+      ansible.builtin.import_role:
+        name: windows_security
+        tasks_from: disable_windows_defender
+    - name: enable credssp
+      ansible.builtin.import_role:
+        name: windows_security
+        tasks_from: winrm_credssp_server
+

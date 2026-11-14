@@ -1,6 +1,8 @@
 # The settings of a domain (domain_name, domain_group, domain_password, gMSAs...) are in
 # group_vars/<domain>_domain.yaml: each host gets those of the domain it belongs to.
 domain_dn: "DC={{ domain_name.split('.') | join(',DC=') }}"
+# NetBIOS name of the domain (AIROCORP)
+domain_short_name: "{{ domain_name.split('.')[0] | upper }}"
 domain_username: "Administrator"
 
 

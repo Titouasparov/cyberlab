@@ -1,0 +1,12 @@
+# Server side of CredSSP: the WinRM service accepts the credentials delegated by a client
+# (Enter-PSSession -Authentication Credssp). The password arrives in clear text in LSASS
+# of this machine for the time of the session. Client side: winrm_credssp_client.yml
+- name: Enable CredSSP on the WinRM service
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      if ((Get-Item WSMan:\localhost\Service\Auth\CredSSP).Value -ne 'true') {
+          Enable-WSManCredSSP -Role Server -Force | Out-Null
+          $Ansible.Changed = $true
+      }
+

@@ -1,0 +1,6 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Account whose profile folder (C:\Users\<user>) is created, to set:
+#   user_directory_user:     AD account (sAMAccountName)
+#   user_directory_password: its password
+user_directory_domain: "{{ domain_name.split('.')[0] | upper }}"

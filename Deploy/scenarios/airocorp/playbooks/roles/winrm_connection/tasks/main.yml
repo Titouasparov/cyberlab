@@ -1,0 +1,50 @@
+---
+# Deploys a scheduled task that holds a CredSSP session open to winrm_connection_target,
+# delegating winrm_connection_user. The CredSSP client policy must allow the target first
+# (role windows_security, tasks_from winrm_credssp_client).
+- name: Check the required variables
+  ansible.builtin.assert:
+    that:
+      - winrm_connection_target is defined
+      - winrm_connection_user is defined
+      - winrm_connection_password is defined
+    fail_msg: "winrm_connection_target, winrm_connection_user and winrm_connection_password are required"
+
+- name: Folder for the keep-alive script
+  ansible.windows.win_file:
+    path: "{{ winrm_connection_script_path | win_dirname }}"
+    state: directory
+
+- name: Deploy the CredSSP keep-alive script
+  ansible.windows.win_template:
+    src: winrm_connect_service.j2
+    dest: "{{ winrm_connection_script_path }}"
+
+- name: Scheduled task holding a CredSSP session to {{ winrm_connection_target }}
+  community.windows.win_scheduled_task:
+    name: "{{ winrm_connection_task_name }}"
+    description: "Lab: an admin keeps a CredSSP session open (credential looting scenario)"
+    actions:
+      - path: powershell.exe
+        arguments: >-
+          -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass
+          -File "{{ winrm_connection_script_path }}"
+    triggers:
+      - type: boot
+    username: "{{ winrm_connection_run_as }}"
+    logon_type: service_account
+    run_level: highest
+    state: present
+    enabled: true
+
+- name: Start the task now if it is not already running
+  ansible.windows.win_powershell:
+    parameters:
+      Name: "{{ winrm_connection_task_name }}"
+    script: |
+      param($Name)
+      $Ansible.Changed = $false
+      if ((Get-ScheduledTask -TaskName $Name).State -ne 'Running') {
+          Start-ScheduledTask -TaskName $Name
+          $Ansible.Changed = $true
+      }

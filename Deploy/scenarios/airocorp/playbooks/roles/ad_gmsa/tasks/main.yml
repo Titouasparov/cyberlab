@@ -63,6 +63,8 @@
     dns_hostname: "{{ gmsa.name }}.{{ domain_name }}"
     allowed_to_retrieve_password:
       set: "{{ gmsa.allowed_groups | default([]) }}"
+    spn:
+      add: "{{ gmsa.spns | default([]) }}"
     enabled: true
     domain_username: "{{ domain_username }}"
     domain_password: "{{ domain_password }}"

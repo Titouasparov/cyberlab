@@ -1,0 +1,38 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Windows creates the profile of a user (C:\Users\<user>, NTUSER.DAT, registry entry in
+# ProfileList) the first time it logs on with its profile loaded. By hand:
+#   Start-Process cmd.exe -Credential $Cred -ArgumentList "/C" -LoadUserProfile
+# Over WinRM, Start-Process -Credential fails with "Access is denied" (the secondary logon
+# is refused to a network logon, and to SYSTEM), so the same logon is done by Ansible's
+# runas become: LogonUser + LoadUserProfile, then a command run as the user.
+# Lighter than first_logon: no desktop, no Active Setup, no reboot.
+# Sets user_directory_path: the profile folder of the user.
+
+- name: Look for the profile of {{ user_directory_account }}
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      $sid = ([Security.Principal.NTAccount]'{{ user_directory_account }}').Translate([Security.Principal.SecurityIdentifier]).Value
+      $key = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid"
+      $path = (Get-ItemProperty -Path $key -ErrorAction SilentlyContinue).ProfileImagePath
+      $Ansible.Result = if ($path -and (Test-Path -LiteralPath $path)) { $path } else { '' }
+  register: user_directory_lookup
+
+- name: Log on as {{ user_directory_account }} once, Windows creates its profile
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $true
+      $Ansible.Result = $env:USERPROFILE
+  become: true
+  become_method: ansible.builtin.runas
+  become_user: "{{ user_directory_account }}"
+  become_flags: logon_type=interactive logon_flags=with_profile
+  vars:
+    ansible_become_password: "{{ user_directory_password }}"
+  register: user_directory_logon
+  when: not user_directory_lookup.result
+
+- name: Record the profile folder of {{ user_directory_account }}
+  ansible.builtin.set_fact:
+    user_directory_path: "{{ user_directory_lookup.result or user_directory_logon.result }}"

@@ -1,9 +1,27 @@
 computer_ou: "OU=Workstations,OU=Devices,{{ domain_dn }}"
+
 # AD accounts whose profile is created on the workstation (passwords from ad.json)
 
 # Workstation users are defined in the domain group file
 
 # Profile that receives the DBeaver configuration (the SQL login saved in it comes
 # from the SQL Server, see dbeaver.yaml)
-dbeaver_profile_user: "{{ workstation_users[0].name }}"
-dbeaver_profile_password: "{{ workstation_users[0].password }}"
+# dbeaver_profile_user: "{{ workstation_users[0].name }}"
+# dbeaver_profile_password: "{{ workstation_users[0].password }}"
+
+# Members of LA_<COMPUTER>, local admins of the workstation (see local_admin_group_path)
+local_admin_accounts:
+  - identity: "{{ workstation_users[0].name }}"
+    password: "{{ workstation_users[0].password }}"
+
+# CredSSP sessions kept open from the workstation (role winrm_connection). user: AD account
+# (sAMAccountName), member of RM_<TARGET> (ad_objects.yaml) so of Remote Management Users
+winrm_sessions:
+  - target: "{{ groups['mssql_servers'] | default([]) | intersect(groups[domain_group]) | intersect(lab_hosts) | first }}"
+    user: "{{ (local_admin_accounts | first).identity }}"
+    password: "{{ (local_admin_accounts | first).password }}"
+
+workstation_users:
+  # Random user of ad.json (Russell Rasmussen, Departments/Engineering, Help Desk)
+  - name: rrasmussen
+    password: "L4DcXquAnwYJ"

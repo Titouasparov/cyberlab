@@ -279,6 +279,15 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scen
 
 Populates each domain with `ADCode` and `ad.json` (OUs, users, groups; one key per domain name), then creates the gMSAs and the computer accounts of the servers that use them. Can be run again. Before the join: the servers join already in the groups of their gMSA.
 
+It also imports and links the GPOs of `scenarios/$SCENARIO/gpos` (`gpos` in `group_vars/<domain>_domain.yaml`; made in GPMC, saved with `Backup-GPO`, one `manifest.xml` for all), and creates the groups they add to local groups of the machines, in `OU=Permissions,OU=Groups`:
+
+| Group | Members | GPO | Local group |
+|---|---|---|---|
+| `LA_<COMPUTER>` | `local_admin_accounts` of the host, for the hosts of `local_admin_hosts_groups` | `GRP_WKS_LocalAdmins` (Workstations OU) | Administrators |
+| `RM_<COMPUTER>` | users of the `winrm_sessions` that target the host | `GRP_SRV_RemoteManagement` (Servers OU) | Remote Management Users |
+
+The groups exist before the join, so the GPO finds them at the first boot. On a machine already joined, a membership change of the GPO itself applies at the next `gpupdate` or reboot.
+
 ```bash
 ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/ad_objects.yaml
 ```
@@ -294,6 +303,8 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scen
 ### workstation
 
 Allows Remote Desktop for the domain users, and does the first logon of the accounts in `workstation_users` (`group_vars/workstations.yaml`) with a one-time autologon, so their first RDP session skips "Setting everything up for you". The workstation reboots once per account; a marker in `C:\ProgramData\Lab` keeps it from happening again. Also turns off sleep, hibernation and display timeout (policy keys): in a VM, sleep cuts the network for RDP and Ansible. The workstation must have joined the domain.
+
+Then, for each entry of `winrm_sessions` (`target`, `user`, `password` in `group_vars/workstations.yaml`): allows the CredSSP delegation to the target, and creates a scheduled task `winrmConnection_<target>` (SYSTEM, at boot, started at once) that keeps a CredSSP session open to it as the user (role `winrm_connection`). The password of the user then sits in the LSASS of the target, and in clear text in `C:\ProgramData\Lab\winrmConnection_<target>.ps1` on the workstation. The target needs CredSSP on its WinRM service (`mssql` step) and the user in `RM_<TARGET>` (`ad objects` step); until then the task retries every 30 seconds.
 
 ```bash
 ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/workstations.yaml
@@ -313,6 +324,8 @@ Installs SQL Server 2022 (skipped if the service exists), then, from `group_vars
 
 - the impersonation chain, when `mssql_impersonate_login` is defined: this SQL login can impersonate the gMSA running the service, which can impersonate `sa`
 - the databases of `mssql_databases` and the roles of their members. For the web application: `db_name`, with `db_user` in `db_datareader`, `db_datawriter` and `db_ddladmin`
+
+Also disables Defender and enables CredSSP on the WinRM service, for the sessions of the workstations (see `workstation`).
 
 Details: `scenarios/$SCENARIO/playbooks/roles/mssql/README.md`. Run it before `dbeaver` and `webapp`.
 
@@ -388,6 +401,14 @@ terraform -chdir=Terraform/proxmox/02-vms state list
 
 - Ansible targets the wrong border: check `AIROCORP_PROVIDER` (see [Ansible inventory](#ansible-inventory)).
 - The key of `ssh_public_keys` is not in your agent: `ssh-add ~/.ssh/vyos`. Ansible does not read `~/.ssh/config` for the lab addresses.
+
+### CredSSP: `the computer is not trusted`
+
+`Invoke-Command -Authentication Credssp` to a server fails with "A computer policy does not allow the delegation of the user credentials to the target computer because the computer is not trusted", while the policy of the client lists `wsman/<server>`: the client checks the server with Kerberos on `WSMAN/<server>`, and this SPN is missing. Seen on `sql01`, whose computer account is created before the join by `ad_gmsa`: WinRM did not register it.
+
+- Check on the DC: `setspn -L <server>` must list `WSMAN/<server>` and `WSMAN/<server FQDN>`
+- Fix: restart WinRM on the server (`Restart-Service WinRM`: it registers them), or `setspn -S WSMAN/<server> <server>` and the same for the FQDN
+- The client keeps the failure in cache (`klist get WSMAN/<server>` fails with `0xc000018b`, "no computer account for this workstation trust relationship", which means SPN not found): reboot it, or wait about 15 minutes
 
 ### Ubuntu VM on DHCP after a replace
 

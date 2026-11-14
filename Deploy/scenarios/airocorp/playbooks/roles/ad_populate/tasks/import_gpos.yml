@@ -1,0 +1,34 @@
+---
+# GPOs made by hand in GPMC and saved with Backup-GPO into gpo_src_path (manifest.xml and
+# one {backup id} folder per GPO). No migration table: their settings hold no SID of the
+# domain (GPP members by name, sid=""), so they work in a domain deployed again.
+# A GPO that already exists is not imported again; a backup holds no link, they come from gpos[].links
+- name: Copy the GPO backups to the DC
+  ansible.windows.win_copy:
+    src: "{{ gpo_src_path }}"
+    dest: "{{ gpo_dst_path }}\\"
+
+- name: Import and link the GPOs
+  ansible.windows.win_powershell:
+    parameters:
+      Name: "{{ gpo.name }}"
+      BackupPath: "{{ gpo_dst_path }}"
+      Links: "{{ gpo.links | default([]) }}"
+    script: |
+      param([string]$Name, [string]$BackupPath, [string[]]$Links)
+      $ErrorActionPreference = 'Stop'
+      $Ansible.Changed = $false
+      if (-not (Get-GPO -Name $Name -ErrorAction SilentlyContinue)) {
+          Import-GPO -BackupGpoName $Name -Path $BackupPath -TargetName $Name -CreateIfNeeded | Out-Null
+          $Ansible.Changed = $true
+      }
+      foreach ($ou in $Links) {
+          if (-not ((Get-GPInheritance -Target $ou).GpoLinks | Where-Object DisplayName -eq $Name)) {
+              New-GPLink -Name $Name -Target $ou | Out-Null
+              $Ansible.Changed = $true
+          }
+      }
+  loop: "{{ gpos }}"
+  loop_control:
+    loop_var: gpo
+    label: "{{ gpo.name }}"

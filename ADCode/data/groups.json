@@ -82,7 +82,7 @@
     },
     {
       "name": "SG_SQL_Servers",
-      "ou": "Groups/Servers",
+      "ou": "Groups/Computers",
       "allowUsers": false
     }
   ]
