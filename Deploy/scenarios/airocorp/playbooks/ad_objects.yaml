@@ -53,3 +53,28 @@
       loop: "{{ domain_winrm_sessions | map(attribute='target') | unique | intersect(groups[domain_group]) }}"
       loop_control:
         loop_var: rm_host
+
+    - name: Additional domain accounts
+      microsoft.ad.user:
+        identity: "{{ user.identity }}"
+        password: "{{ user.password }}"
+        update_password: on_create
+        password_never_expires: "{{ user.password_never_expires | default(omit) }}"
+        description: "{{ user.description | default(omit) }}"
+        path: "{{ user.path }}"
+        groups:
+          add: "{{ user.groups | default([]) }}"
+        domain_username: "{{ domain_username }}"
+        domain_password: "{{ domain_password }}"
+        state: present
+      loop: "{{ additional_domain_users | default([]) }}"
+      loop_control:
+        loop_var: user
+        label: "{{ user.identity }} ({{ user.groups | default([]) | join(', ') }})"
+
+    # After ad_populate and the groups above: the trustees and targets of ad_acls exist
+    - name: ACLs of the AD objects
+      ansible.builtin.import_role:
+        name: windows_security
+        tasks_from: edit_acls
+    

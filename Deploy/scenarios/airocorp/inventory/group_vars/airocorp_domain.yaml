@@ -5,7 +5,7 @@ domain_password: "Cy83rc0rp!D0m@inAdmin2027!"
 # Group managed service accounts, created on the DC by the ad_gmsa role
 gmsa_accounts:
   - name: sql_svc
-    path: "OU=Service Accounts,{{ domain_dn }}"
+    path: "OU=Service Accounts,OU=Tier 1,OU=Admin,{{ domain_dn }}"
     allowed_groups: [SG_SQL_Servers]
     # SQL Server runs under it: the clients ask Kerberos for MSSQLSvc/<FQDN>:1433 (TCP) or
     # MSSQLSvc/<FQDN> (other protocols). The service cannot register them itself (validated
@@ -20,8 +20,15 @@ gmsa_accounts:
 security_groups:
   - name: SG_SQL_Servers
     groups: [mssql_servers]
-    # Already created in OU=Computers,OU=Groups by ad_populate (ad.json): no path needed
     hosts: []
+  - name: SG_Backup_operators
+
+additional_domain_users:
+  - identity: svc-backup
+    password: svcB@ckupIsVeryDanger0us
+    path: "OU=Service Accounts,{{ domain_dn }}"
+    groups: [SG_Backup_operators]
+    password_never_expires: true
 
 # Local admin groups LA_<COMPUTER>, created on the DC by ad_objects.yaml for the hosts of
 # these Ansible groups. The GPO GRP_WKS_LocalAdmins adds AIROCORP\LA_%ComputerName% to the
@@ -39,6 +46,24 @@ gpos:
   - name: GRP_SRV_RemoteManagement
     links:
       - "OU=Servers,OU=Devices,{{ domain_dn }}"
+
+
+# Explicit ACEs set on the DC by windows_security/edit_acls.yml (ad_objects.yaml)
+ad_acls:
+  - target: "Service-Desk-Managers"
+    trustee: "Shared Drive - IT"
+    rights: genericWrite
+  # On the user objects of the OU, not on the OU itself: an ExtendedRight with the default
+  # inheritance None only applies to the container, which grants nothing on the accounts
+  - target:  OU=Service Accounts,{{ domain_dn }}
+    trustee: "Service-Desk-Managers"
+    rights: ExtendedRight
+    object_type: User-Force-Change-Password
+    inheritance: Descendents
+    inherited_object_type: User
+  - target: "{{ domain_dn }}"
+    trustee: SG_Backup_operators
+    rights: WriteDacl
 
 
 

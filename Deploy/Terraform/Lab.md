@@ -30,7 +30,7 @@ Le subnet doit avoir une plage `dhcp` pour les deux derniers modes, et un `host`
 ## Qui fait quoi
 
 - **Terraform** crée les réseaux et les VM, avec une config VyOS minimale pour qu'Ansible puisse se connecter : hostname, IP de la première interface, route par défaut et SSH par clé. Il expose ensuite les faits (`terraform output -json lab`).
-- **`cyberlab inventory`** transforme ces faits en inventaire Ansible, et écrit les variables des VyOS dans `host_vars/<vm>.json`, ainsi que les identifiants des machines et le proxy SSH des routeurs dans `group_vars/<groupe>.json`.
+- **Le plugin d'inventaire** (`ansible/inventory_plugins/airocorp.py`, via `inventory/tf_inventory.yaml`) relit ces faits à chaque exécution d'Ansible et construit l'inventaire en mémoire : groupes des machines, variables des VyOS, identifiants des machines et proxy SSH des routeurs.
 - **Ansible** configure le reste : sous-interfaces et routes de la bordure, NAT, interfaces et DHCP des routeurs, WireGuard et pare-feu.
 
 | Élément | Règle | Exemple (groupe 2, subnet 20) |

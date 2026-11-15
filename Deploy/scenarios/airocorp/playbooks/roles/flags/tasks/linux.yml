@@ -1,0 +1,19 @@
+#SPDX-License-Identifier: MIT-0
+---
+- name: Write the user flag in the home of {{ ansible_user }}
+  ansible.builtin.copy:
+    content: "{{ flags_host.flags.user }}\n"
+    dest: "{{ flags_user_linux_path }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  become: true
+
+- name: Write the root flag in /root
+  ansible.builtin.copy:
+    content: "{{ flags_host.flags.root }}\n"
+    dest: "{{ flags_root_linux_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  become: true

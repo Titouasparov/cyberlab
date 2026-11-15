@@ -173,3 +173,29 @@
   ansible.builtin.command: php artisan migrate:fresh --seed --force
   args:
     chdir: "{{ web_root }}"
+
+- name: 22. Create the backup directory
+  ansible.builtin.file:
+    path: "{{ web_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0777'
+
+- name: 23. Create the backup script file
+  ansible.builtin.copy:
+    dest: "{{ web_backup_dir }}/backup.sh"
+    owner: root
+    group: root
+    mode: '0777'
+    content: |
+      #!/bin/bash
+      /usr/bin/tar --warning=no-file-changed -czf {{ web_backup_path }} -C {{ web_root | dirname }} {{ web_root | basename }} >> {{ web_backup_log }} 2>&1
+
+- name: 23. Back up the application every minute
+  ansible.builtin.cron:
+    name: "{{ app_name }} backup"
+    cron_file: "{{ app_name }}-backup"
+    user: root
+    minute: "*"
+    job: "{{ web_backup_dir }}/backup.sh"

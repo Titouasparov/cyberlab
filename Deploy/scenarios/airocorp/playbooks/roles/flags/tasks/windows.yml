@@ -1,0 +1,44 @@
+#SPDX-License-Identifier: MIT-0
+---
+# The public desktop is shown to every user of the machine, existing profiles included
+- name: Write the user flag on the public desktop
+  ansible.windows.win_copy:
+    content: "{{ flags_host.flags.user }}\n"
+    dest: "{{ flags_user_windows_path }}"
+
+# The built-in Administrator may never have logged on, so its profile does not exist yet
+- name: Create the desktop of the Administrator
+  ansible.windows.win_file:
+    path: "{{ flags_root_windows_directory }}"
+    state: directory
+  register: flags_administrator_desktop
+
+# A folder created under C:\Users inherits a read ACE for BUILTIN\Users, which would leave the
+# privileged flag readable by anyone. Only done on the folder this role creates: a real profile
+# already has the right ACL, and rewriting it would lock its owner out
+- name: Keep the created desktop for the administrators only
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Path)
+      $Ansible.Changed = $false
+      $acl = Get-Acl -LiteralPath $Path
+      $before = $acl.Sddl
+      # Stops the inheritance and drops the ACEs it brought
+      $acl.SetAccessRuleProtection($true, $false)
+      foreach ($ace in @($acl.Access)) { $acl.RemoveAccessRule($ace) | Out-Null }
+      foreach ($identity in @('BUILTIN\Administrators', 'NT AUTHORITY\SYSTEM')) {
+        $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule(
+          $identity, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow')))
+      }
+      if ($acl.Sddl -ne $before) {
+        Set-Acl -LiteralPath $Path -AclObject $acl
+        $Ansible.Changed = $true
+      }
+    parameters:
+      Path: "{{ flags_root_windows_directory }}"
+  when: flags_administrator_desktop is changed
+
+- name: Write the root flag on the desktop of the Administrator
+  ansible.windows.win_copy:
+    content: "{{ flags_host.flags.root }}\n"
+    dest: "{{ flags_root_windows_path }}"

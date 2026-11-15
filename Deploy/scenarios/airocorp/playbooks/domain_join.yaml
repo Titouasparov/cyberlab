@@ -22,3 +22,22 @@
       ansible.windows.win_reboot:
         msg: "Reboot required after joining the Active Directory domain."
       when: domain_join_result.reboot_required
+
+    # WinRM writes WSMAN/<name> and WSMAN/<name>.<domain> on its own computer account when the
+    # service starts, with the validated write SELF holds, but it only tries once per start: if
+    # no DC answers at that boot it logs the event 10154 and never tries again. Without these
+    # SPNs Kerberos cannot prove the identity of this machine, so CredSSP refuses to delegate
+    # the credentials to it (role windows_security, tasks_from winrm_credssp_client). Written
+    # from the DC so that the result does not depend on the boot order of the lab.
+    # - name: Register the WSMAN SPNs
+    #   microsoft.ad.computer:
+    #     identity: "{{ inventory_hostname }}"
+    #     name: "{{ inventory_hostname }}"
+    #     spn:
+    #       add:
+    #         - "WSMAN/{{ inventory_hostname }}"
+    #         - "WSMAN/{{ inventory_hostname }}.{{ domain_name }}"
+    #     domain_username: "{{ domain_username }}"
+    #     domain_password: "{{ domain_password }}"
+    #     state: present
+    #   delegate_to: "{{ domain_dcs | first }}"

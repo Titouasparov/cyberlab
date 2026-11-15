@@ -44,12 +44,12 @@
         label: "{{ item.guid }} {{ item.name }}"
 
     # So that their first RDP session skips "Setting everything up for you"
-    - name: Do the first logon of the workstation users
+    - name: Create workstation users local directory
       ansible.builtin.include_role:
-        name: first_logon
+        name: create_local_user_directory
       vars:
-        first_logon_user: "{{ workstation_user.name }}"
-        first_logon_password: "{{ workstation_user.password }}"
+        user_directory_user: "{{ workstation_user.name }}"
+        user_directory_password: "{{ workstation_user.password }}"
       loop: "{{ workstation_users }}"
       loop_control:
         loop_var: workstation_user
@@ -78,3 +78,13 @@
       loop_control:
         loop_var: session
         label: "{{ session.user }} -> {{ session.target }}"
+
+    # KeePassXC with the management database left in the Documents folder of the user: its
+    # master password is meant to be crackable, the entries open other machines of the lab
+    - name: Install KeePassXC and drop the management database
+      ansible.builtin.include_role:
+        name: keepass
+      vars:
+        keepass_user: "{{ workstation_users.1.name }}"
+        keepass_password: "{{ workstation_users.1.password }}"
+        keepass_database_src: "{{ playbook_dir }}/../airocorp_management.kdbx"

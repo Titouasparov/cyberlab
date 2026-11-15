@@ -1,0 +1,64 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Installs KeePassXC from the MSI of the role, then, when keepass_user is set, drops a
+# database in the profile of that user and points KeePassXC at it.
+# The profile folders are read with a runas logon, which creates the profile if needed
+# (same logon as create_local_user_directory).
+
+- name: Copy the KeePassXC installer
+  ansible.windows.win_copy:
+    src: "{{ keepass_msi }}"
+    dest: "{{ keepass_installer }}"
+
+- name: Install KeePassXC for all users
+  ansible.windows.win_package:
+    path: "{{ keepass_installer }}"
+    state: present
+    creates_path: "{{ keepass_exe }}"
+
+# The public desktop is shown to every user, existing profiles included
+- name: Put a KeePassXC shortcut on the desktop
+  community.windows.win_shortcut:
+    src: "{{ keepass_exe }}"
+    dest: C:\Users\Public\Desktop\KeePassXC.lnk
+    icon: "{{ keepass_exe }},0"
+    directory: "{{ keepass_exe | win_dirname }}"
+
+- name: Find the profile folders of {{ keepass_user | default('') }}
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      $Ansible.Result = @{ profile = $env:USERPROFILE; appdata = $env:APPDATA }
+  become: true
+  become_method: ansible.builtin.runas
+  become_user: "{{ keepass_account }}"
+  become_flags: logon_type=interactive logon_flags=with_profile
+  vars:
+    ansible_become_password: "{{ keepass_password }}"
+  register: keepass_profile
+  when: keepass_user | default('', true) | length > 0
+
+- name: Record the path of the database of {{ keepass_user | default('') }}
+  ansible.builtin.set_fact:
+    keepass_database_path: "{{ keepass_profile.result.profile }}\\{{ keepass_database_dest }}"
+  when:
+    - keepass_user | default('', true) | length > 0
+    - keepass_database_src | default('', true) | length > 0
+
+- name: Copy the database in the profile of {{ keepass_user | default('') }}
+  ansible.windows.win_copy:
+    src: "{{ keepass_database_src }}"
+    dest: "{{ keepass_database_path }}"
+  when: keepass_database_path is defined
+
+- name: Create the KeePassXC configuration folder of {{ keepass_user | default('') }}
+  ansible.windows.win_file:
+    path: "{{ keepass_profile.result.appdata }}\\KeePassXC"
+    state: directory
+  when: keepass_database_path is defined
+
+- name: Point KeePassXC of {{ keepass_user | default('') }} at the database
+  ansible.windows.win_template:
+    src: keepassxc.ini.j2
+    dest: "{{ keepass_profile.result.appdata }}\\KeePassXC\\keepassxc.ini"
+  when: keepass_database_path is defined

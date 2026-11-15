@@ -33,22 +33,6 @@
       "allowUsers": true
     },
     {
-      "path": "Locations",
-      "allowUsers": false
-    },
-    {
-      "path": "Locations/Paris",
-      "allowUsers": true
-    },
-    {
-      "path": "Locations/Lyon",
-      "allowUsers": true
-    },
-    {
-      "path": "Locations/Remote",
-      "allowUsers": true
-    },
-    {
       "path": "Service Accounts",
       "allowUsers": false
     },
@@ -90,6 +74,58 @@
     },
     {
       "path": "Groups/Permissions",
+      "allowUsers": false
+    },
+    {
+      "path": "Admin",
+      "allowUsers": false
+    },
+    {
+      "path": "Admin/Tier 0",
+      "allowUsers": false
+    },
+    {
+      "path": "Admin/Tier 0/Accounts",
+      "allowUsers": false
+    },
+    {
+      "path": "Admin/Tier 0/Groups",
+      "allowUsers": false
+    },
+    {
+      "path": "Admin/Tier 0/Service Accounts",
+      "allowUsers": false
+    },
+    {
+      "path": "Admin/Tier 1",
+      "allowUsers": false
+    },
+    {
+      "path": "Admin/Tier 1/Accounts",
+      "allowUsers": false
+    },
+    {
+      "path": "Admin/Tier 1/Groups",
+      "allowUsers": false
+    },
+    {
+      "path": "Admin/Tier 1/Service Accounts",
+      "allowUsers": false
+    },
+    {
+      "path": "Admin/Tier 2",
+      "allowUsers": false
+    },
+    {
+      "path": "Admin/Tier 2/Accounts",
+      "allowUsers": false
+    },
+    {
+      "path": "Admin/Tier 2/Groups",
+      "allowUsers": false
+    },
+    {
+      "path": "Admin/Tier 2/Service Accounts",
       "allowUsers": false
     }
   ]

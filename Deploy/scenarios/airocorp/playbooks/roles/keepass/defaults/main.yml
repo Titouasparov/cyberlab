@@ -1,0 +1,20 @@
+#SPDX-License-Identifier: MIT-0
+---
+# KeePassXC is installed from the MSI shipped with the role (files/): the lab has no internet
+keepass_msi: KeePassXC-2.8.0-x64.msi
+keepass_installer: C:\Windows\Temp\keepassxc.msi
+keepass_exe: C:\Program Files\KeePassXC\KeePassXC.exe
+
+# Profile that receives the database and the KeePassXC configuration (optional, the role
+# only installs KeePassXC when it is not set):
+#   keepass_user:     AD account (sAMAccountName)
+#   keepass_password: its password
+keepass_domain: "{{ domain_name.split('.')[0] | upper }}"
+
+# Database dropped in that profile. keepass_database_src is a path on the controller,
+# keepass_database_dest a path relative to the profile folder of the user
+keepass_database_src: ~
+keepass_database_dest: Documents\database.kdbx
+
+# KeePassXC reopens the database when the user starts it
+keepass_open_on_startup: true

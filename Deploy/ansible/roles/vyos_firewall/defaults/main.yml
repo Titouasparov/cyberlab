@@ -4,12 +4,12 @@ vyos_firewall_vpn_interface: "wg0"
 vyos_firewall_wan_interface: "eth0"
 vyos_firewall_transit_interface: "eth0"
 
-# Both come from the firewall block of lab.json, through the inventory
-# Subnets that the students of a group can reach through the VPN
-vyos_firewall_student_subnets: []
+# Both come from the router block of lab.json, through the inventory
+# Subnets that the students of a group reach through the VPN. The others are admin-only
+vyos_firewall_students_can_reach: []
 
 # Allowed flows between the subnets of a group. Everything else is dropped
-vyos_firewall_subnet_flows: []
+vyos_firewall_allowed_flows: []
 
 # Set to false once the deployment is done: the machines leave LAB_INSTALLERS and lose the internet.
 # vyos_firewall_machines comes from the inventory

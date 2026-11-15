@@ -218,6 +218,27 @@ VMware:
 terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab lab-vpn --output-dir ../Wireguard/$SCENARIO
 ```
 
+### Flags
+
+Two flags per machine, different in every group: one on the public desktop (Windows) or in the home
+of the admin user (Linux), readable by any user of the machine, and one on the desktop of the
+Administrator or in `/root`, which takes administrator or root rights. The value is
+`md5(<seed>:<group>:<host>:<level>)`, so a flag says which machine was compromised and at which
+privilege level. The seed is the timestamp of the first run, kept in the file: running the command
+again keeps the flags already handed out, gives its own to a machine added since, and drops the ones
+of the machines that are gone. `--rotate` regenerates everything, for the next session of the TP.
+
+`flags.json` is both what the `flags` playbook reads and the answer key of the teacher: it is
+gitignored and written with mode 600.
+
+```bash
+terraform -chdir=Terraform/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab flags --output scenarios/$SCENARIO/flags.json
+```
+
+```bash
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/flags.yaml
+```
+
 ### vyos
 
 Configures the border (one VIF per group on the trunk, routes, NAT, WireGuard), then the routers (interfaces, DHCP and its reservations), and the firewalls of both.
@@ -230,12 +251,12 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scen
 
 | From | To | Result |
 |---|---|---|
-| Students of a group (VPN) | `dmz` of their lab | allowed (`firewall.student_subnets` in `lab.json`) |
+| Students of a group (VPN) | `dmz` of their lab | allowed (`router.students_can_reach` in `lab.json`) |
 | Students of a group (VPN) | `intra` of their lab, other labs, internet, other students | dropped |
 | Administrator (VPN) | every subnet of every lab | allowed: `VPN_ADMIN` group on the border and on each router |
 | Machines of a lab (every subnet) | students of their group (VPN) | allowed: reverse shells… (`ANY-TO-TRANSIT` rule 10 on the router, `<GROUP>-TO-VPN` on the border) |
 | Machines of a lab | students of another group, administrators (VPN) | dropped |
-| `intra` | `dmz` | allowed (`firewall.subnet_flows` in `lab.json`) |
+| `intra` | `dmz` | allowed (`router.allowed_flows` in `lab.json`) |
 | `dmz` | `intra` | dropped |
 | Machine in `LAB_INSTALLERS` | internet | allowed |
 | Machine out of `LAB_INSTALLERS` | internet | dropped |

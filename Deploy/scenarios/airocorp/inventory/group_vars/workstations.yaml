@@ -22,6 +22,9 @@ winrm_sessions:
     password: "{{ (local_admin_accounts | first).password }}"
 
 workstation_users:
-  # Random user of ad.json (Russell Rasmussen, Departments/Engineering, Help Desk)
-  - name: rrasmussen
-    password: "L4DcXquAnwYJ"
+  # Random user of ad.json (Madden Felix, Departments/IT, Help Desk)
+  - name: mfelix
+    password: "8p7YVjpgg6qR"
+  # Random user of ad.json (Onyx McCormick, Departments/Sales, Shared Drive - IT)
+  - name: omccormick
+    password: "#t2y7pgwF!ah"

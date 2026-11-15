@@ -1,5 +1,5 @@
 import argparse
-from cyberlab.modules import inventory, lab_vpn, wg
+from cyberlab.modules import flags, lab_vpn, wg
 
 
 def main():
@@ -18,10 +18,10 @@ def main():
   )
   lab_vpn.setup_parser(parser_lab_vpn)
 
-  parser_inventory = subparsers.add_parser(
-      "inventory", help="Ansible inventory from the Terraform facts"
+  parser_flags = subparsers.add_parser(
+      "flags", help="One flag per host and per privilege level, different in every group"
   )
-  inventory.setup_parser(parser_inventory)
+  flags.setup_parser(parser_flags)
 
   args = parser.parse_args()
 
@@ -29,8 +29,8 @@ def main():
     wg.run(args)
   elif args.command == "lab-vpn":
     lab_vpn.run(args)
-  elif args.command == "inventory":
-    inventory.run(args)
+  elif args.command == "flags":
+    flags.run(args)
 
 
 if __name__ == "__main__":

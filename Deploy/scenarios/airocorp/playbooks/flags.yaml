@@ -1,0 +1,10 @@
+---
+# Two flags per machine (non-privileged and privileged), different in every group.
+# Generate them first, otherwise the role has nothing to drop:
+#   terraform -chdir=... output -json lab | cyberlab flags --output scenarios/airocorp/flags.json
+- name: Flags of the lab
+  hosts: windows_hosts:linux_hosts
+  gather_facts: false
+
+  roles:
+    - role: flags

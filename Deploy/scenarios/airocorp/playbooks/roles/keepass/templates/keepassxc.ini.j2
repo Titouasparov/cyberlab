@@ -1,0 +1,17 @@
+{# KeePassXC reads its configuration from %APPDATA%\KeePassXC\keepassxc.ini.
+   Qt stores the paths with forward slashes. #}
+[General]
+ConfigVersion=2
+LastDatabases={{ keepass_database_path | replace('\\', '/') }}
+LastActiveDatabase={{ keepass_database_path | replace('\\', '/') }}
+LastOpenedDatabases={{ keepass_database_path | replace('\\', '/') }}
+OpenPreviousDatabasesOnStartup={{ keepass_open_on_startup | bool | lower }}
+MinimizeAfterUnlock=false
+UpdateCheckMessageShown=true
+
+[GUI]
+ShowTrayIcon=false
+
+[Security]
+# The lab user should not be locked out of the database while working
+LockDatabaseIdle=false

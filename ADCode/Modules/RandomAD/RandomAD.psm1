@@ -278,7 +278,7 @@ function GenAD {
         
         [Acl[]]$acls = @()
         if ($null -ne $_.acls) {
-            $acls = $_.acls.ForEach({[Acl]::new($_[0], $_[1], $_[2])})
+            $acls = $_.acls.ForEach({[Acl]::new($_[0], $_[1], $_[2], $_[3])})
         }
         $user = [User]::new($first, $last, $password,$acls)
         $user.OU = $_.OU
@@ -303,7 +303,7 @@ function GenAD {
     $groups = $groups.ForEach({
         [Acl[]]$acls = @()
         if ($null -ne $_.acls) {
-            $acls = $_.acls.ForEach({[Acl]::new($_[0], $_[1], $_[2])})
+            $acls = $_.acls.ForEach({[Acl]::new($_[0], $_[1], $_[2], $_[3])})
         }
         $group = [Group]::new($_.name,$_.members,$acls)
         $group.OU = $_.OU

@@ -6,7 +6,7 @@
       "allowUsers": true
     },
     {
-      "name": "Managers",
+      "name": "Service-Desk-Managers",
       "ou": "Groups/Roles",
       "allowUsers": true
     },
@@ -82,7 +82,12 @@
     },
     {
       "name": "SG_SQL_Servers",
-      "ou": "Groups/Computers",
+      "ou": "Admin/Tier 2/Groups",
+      "allowUsers": false
+    },
+    {
+      "name": "Exchange Windows Permissions",
+      "ou":"Microsoft Exchange Security Groups",
       "allowUsers": false
     }
   ]

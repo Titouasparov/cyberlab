@@ -17,14 +17,11 @@
   ],
   
   "router": {
-    "memory": 1024
-  },
-
-  "firewall": {
-    "student_subnets": [
+    "memory": 1024,
+    "students_can_reach": [
       "dmz"
     ],
-    "subnet_flows": [
+    "allowed_flows": [
       {
         "from": "intra",
         "to": "dmz"

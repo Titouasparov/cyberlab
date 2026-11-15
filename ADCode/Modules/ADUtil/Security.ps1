@@ -88,7 +88,7 @@ function addAcl {
     # 2. Verify the Trustee (user/group)
     try {
         $identity = [System.Security.Principal.NTAccount]::new($AclRule.trustee)
-        $null = $identity.Translate([System.Security.Principal.SecurityIdentifier])
+        $sid = $identity.Translate([System.Security.Principal.SecurityIdentifier])
     }
     catch {
         Write-Warning "Failed: The identity (Trustee) '$($AclRule.trustee)' could not be resolved or does not exist."
@@ -98,27 +98,29 @@ function addAcl {
     try {
         $nativeAclType = [System.Security.AccessControl.AccessControlType]$AclRule.type
         $adRights = [System.DirectoryServices.ActiveDirectoryRights]$AclRule.right
+        $objectGUID = resolveGUID $AclRule.objectType
 
         # Apply the ACL
         $adPath = "AD:\$DistinguishedName"
         $currentAcl = Get-Acl -Path $adPath
 
         $accessRule = New-Object System.DirectoryServices.ActiveDirectoryAccessRule(
-            $identity, 
-            $adRights, 
-            $nativeAclType
+            $sid,
+            $adRights,
+            $nativeAclType,
+            $objectGUID
         )
 
-        # Check if the ace is in the acl
+        # Check if the ace is in the acl: explicit ACEs only, trustees compared by SID
         $alreadyExists = $false
-        foreach ($rule in $currentAcl.Access) {
-            $ruleUserName = $rule.IdentityReference.Value.Split('\')[-1]
-            if ($ruleUserName -eq $identity.Value -and 
-                $rule.ActiveDirectoryRights -match $adRights -and 
-                $rule.AccessControlType -eq $nativeAclType) {
-                
+        foreach ($rule in $currentAcl.GetAccessRules($true, $false, [System.Security.Principal.SecurityIdentifier])) {
+            if ($rule.IdentityReference -eq $sid -and
+                $rule.ActiveDirectoryRights -eq $adRights -and
+                $rule.AccessControlType -eq $nativeAclType -and
+                $rule.ObjectType -eq $objectGUID) {
+
                 $alreadyExists = $true
-                break 
+                break
             }
         }
         if (-not $alreadyExists){
@@ -147,19 +149,24 @@ function removeAcl {
         
         $currentAcl = Get-Acl -Path $adPath
 
-        $identity = [System.Security.Principal.NTAccount]::new($AclRule.trustee)
-        $nativeAclType = [System.Security.AccessControl.AccessControlType]::$($AclRule.type.ToString())
-        
-        $adRights = [System.DirectoryServices.ActiveDirectoryRights]::$($AclRule.right)
+        $sid = ([System.Security.Principal.NTAccount]::new($AclRule.trustee)).Translate([System.Security.Principal.SecurityIdentifier])
+        $nativeAclType = [System.Security.AccessControl.AccessControlType]$AclRule.type
+        $adRights = [System.DirectoryServices.ActiveDirectoryRights]$AclRule.right
+        $objectGUID = resolveGUID $AclRule.objectType
 
         $accessRule = New-Object System.DirectoryServices.ActiveDirectoryAccessRule(
-            $identity, 
-            $adRights, 
-            $nativeAclType
+            $sid,
+            $adRights,
+            $nativeAclType,
+            $objectGUID
         )
 
-        $null = $currentAcl.RemoveAccessRule($accessRule)
-        
+        # Removes exactly this ACE (same rights, same object type); false if it is not there
+        if (-not $currentAcl.RemoveAccessRule($accessRule)) {
+            Write-Warning "Not found: no ACL ($($AclRule.type) $($AclRule.right)) for $($AclRule.trustee) on $DistinguishedName"
+            return
+        }
+
         Set-Acl -Path $adPath -AclObject $currentAcl
 
         Write-Host "Success : The ACL ($($AclRule.type) $($AclRule.right)) has been removed for $($AclRule.trustee) on $DistinguishedName" -ForegroundColor Green

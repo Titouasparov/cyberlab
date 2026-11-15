@@ -197,7 +197,7 @@ class InventoryModule(BaseInventoryPlugin):
         firewall_subnets = []
         # flows are {from:<subnet_name>, to:<subnet_name>} and allow all.
         # copy: the management flows added below are specific to this router
-        flows = [dict(flow) for flow in facts["firewall"]["subnet_flows"]]
+        flows = [dict(flow) for flow in facts["router"]["allowed_flows"]]
 
         for index, nic in enumerate(vm["nics"]):
             net = facts["networks"][nic["network"]]
@@ -238,8 +238,8 @@ class InventoryModule(BaseInventoryPlugin):
         return {
             "vyos_interfaces_l3": interfaces,
             "vyos_firewall_subnets": firewall_subnets,
-            "vyos_firewall_student_subnets": facts["firewall"]["student_subnets"],
-            "vyos_firewall_subnet_flows": flows,
+            "vyos_firewall_students_can_reach": facts["router"]["students_can_reach"],
+            "vyos_firewall_allowed_flows": flows,
             "vyos_firewall_vpn_subnet": facts["vpn"]["groups"][vm["group"]]["subnet"],
             "vyos_firewall_vpn_admin_subnet": facts["vpn"]["admin_subnet"],
             # Known addresses only: a pure DHCP lease is not in LAB_INSTALLERS (no internet while deploying)

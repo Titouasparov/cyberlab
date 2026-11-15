@@ -43,15 +43,15 @@ variable "lab" {
     router = optional(object({
       cpus   = optional(number, 2)
       memory = optional(number, 2048)
-    }), {})
-    dns = optional(list(string), ["1.1.1.1"])
-    firewall = optional(object({
-      student_subnets = optional(list(string), [])
-      subnet_flows = optional(list(object({
+      # Subnets the students of the group reach through the VPN. The others are admin-only
+      students_can_reach = optional(list(string), [])
+      # Allowed flows between the subnets of the group. Everything else is dropped
+      allowed_flows = optional(list(object({
         from = string
         to   = string
       })), [])
     }), {})
+    dns             = optional(list(string), ["1.1.1.1"])
     ssh_public_keys = list(string)
     subnets = map(object({
       id = number
@@ -85,10 +85,10 @@ variable "lab" {
 
   validation {
     condition = alltrue([
-      for name in concat(var.lab.firewall.student_subnets, flatten([for flow in var.lab.firewall.subnet_flows : [flow.from, flow.to]])) :
+      for name in concat(var.lab.router.students_can_reach, flatten([for flow in var.lab.router.allowed_flows : [flow.from, flow.to]])) :
       contains(keys(var.lab.subnets), name)
     ])
-    error_message = "The firewall block references a subnet that is not defined in subnets."
+    error_message = "The router block references a subnet that is not defined in subnets."
   }
 
   # 172.16.0.1 is the server

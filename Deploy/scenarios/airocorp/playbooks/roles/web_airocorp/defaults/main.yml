@@ -16,3 +16,8 @@ db_engine: mariadb
 # db_engine mssql: versions of PIE and of the Microsoft sqlsrv / pdo_sqlsrv extensions
 web_pie_version: "1.5.5"
 web_sqlsrv_version: "5.13.3"
+
+# for the privesc
+web_backup_dir: /var/www/html/airocorp/backup
+web_backup_path: "{{ web_backup_dir }}/{{ app_name }}.tar.gz"
+web_backup_log: /var/log/{{ app_name }}-backup.log

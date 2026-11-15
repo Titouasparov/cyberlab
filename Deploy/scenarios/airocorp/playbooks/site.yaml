@@ -30,3 +30,6 @@
 
 - name: Web application
   ansible.builtin.import_playbook: webapp.yaml
+
+- name: Flags of the lab
+  ansible.builtin.import_playbook: flags.yaml

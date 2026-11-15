@@ -211,7 +211,7 @@ run "rejects_duplicate_group_ids" {
   expect_failures = [var.groups]
 }
 
-run "rejects_firewall_on_unknown_subnet" {
+run "rejects_router_rule_on_unknown_subnet" {
   command = plan
   variables {
     lab = {
@@ -219,7 +219,7 @@ run "rejects_firewall_on_unknown_subnet" {
       default_admin_password = "default-test"
       border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
       ssh_public_keys        = []
-      firewall               = { student_subnets = ["nope"] }
+      router                 = { students_can_reach = ["nope"] }
       subnets                = { dmz = { id = 20 } }
       machines               = {}
     }

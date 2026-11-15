@@ -1,0 +1,21 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Drops the two flags of this host: the non-privileged one where any user of the machine reads it,
+# the privileged one where it takes administrator or root rights. The values come from flags_file,
+# generated once by `cyberlab flags`, and differ in every group.
+# The os groups come from the inventory (<os>_hosts), so no fact gathering is needed.
+
+- name: Read the flags of the lab
+  ansible.builtin.set_fact:
+    flags_host: "{{ (lookup('ansible.builtin.file', flags_file) | from_json).hosts[inventory_hostname] | default({}, true) }}"
+
+- name: Check that {{ inventory_hostname }} has its flags
+  ansible.builtin.assert:
+    that: flags_host.flags.user is defined and flags_host.flags.root is defined
+    fail_msg: >-
+      No flag for {{ inventory_hostname }} in {{ flags_file }}:
+      run `cyberlab flags` again, the host is newer than the file
+    quiet: true
+
+- name: Drop the flags of {{ inventory_hostname }}
+  ansible.builtin.include_tasks: "{{ 'windows.yml' if inventory_hostname in groups['windows_hosts'] | default([]) else 'linux.yml' }}"

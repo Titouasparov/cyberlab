@@ -1,4 +1,4 @@
-os_iso_file = "packer/build/Win10-entreprise.iso"
+os_iso_file = "packer/iso/Win10-entreprise.iso"
 
 guest_os_type  = "windows9-64"   # Windows 10 x64
 vmware_network = "nat"

@@ -1,7 +1,16 @@
 $cred = [pscredential]::new('{{ winrm_connection_user | replace("'", "''") }}',
          (ConvertTo-SecureString '{{ winrm_connection_password | replace("'", "''") }}' -AsPlainText -Force))
+# Last error of the loop, overwritten at each attempt: a session that never opens (CredSSP
+# refused, target down, user not in Remote Management Users) is silent otherwise
+$log = '{{ winrm_connection_script_path | regex_replace("\.ps1$", "") }}.log'
 while ($true) {
-    try { Invoke-Command -ComputerName '{{ winrm_connection_target }}' -Authentication Credssp `
-            -Credential $cred { Start-Sleep {{ winrm_connection_interval }} } }
-    catch { Start-Sleep 30 }
+    try {
+        Invoke-Command -ComputerName '{{ winrm_connection_target }}' -Authentication Credssp `
+            -Credential $cred -ErrorAction Stop { Start-Sleep {{ winrm_connection_interval }} }
+        Remove-Item $log -ErrorAction SilentlyContinue
+    }
+    catch {
+        "{0:s} {1}" -f (Get-Date), $_.Exception.Message | Set-Content -Path $log
+        Start-Sleep 30
+    }
 }

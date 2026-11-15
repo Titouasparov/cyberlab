@@ -1,6 +1,6 @@
 template_name = "tpl-win2022-mssql"
 
-os_iso_file = "packer/build/SERVER_EVAL_x64FRE_en-us.iso"
+os_iso_file = "packer/iso/SERVER_EVAL_x64FRE_en-us.iso"
 
 guest_os_type = "windows2019srvnext-64"   # Server 2019 / 2022
 vmware_network = "nat"

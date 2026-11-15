@@ -14,10 +14,12 @@ set firewall group address-group LAB_INSTALLERS address {{ address }}
 set firewall ipv4 name ANY-TO-TRANSIT default-action drop
 set firewall ipv4 name ANY-TO-TRANSIT rule 5 action accept
 set firewall ipv4 name ANY-TO-TRANSIT rule 5 description 'Internet during the deployment'
+set firewall ipv4 name ANY-TO-TRANSIT rule 5 source group address-group LAB_INSTALLERS
+
 set firewall ipv4 name ANY-TO-TRANSIT rule 10 action accept
 set firewall ipv4 name ANY-TO-TRANSIT rule 10 description 'Allows machines to reach the vpn subnet'
 set firewall ipv4 name ANY-TO-TRANSIT rule 10 destination group network-group VPN_STUDENTS
-set firewall ipv4 name ANY-TO-TRANSIT rule 5 source group address-group LAB_INSTALLERS
+
 set firewall ipv4 name TRANSIT-TO-ADMIN default-action drop
 set firewall ipv4 name TRANSIT-TO-ADMIN rule 5 action accept
 set firewall ipv4 name TRANSIT-TO-ADMIN rule 5 source group network-group VPN_ADMIN
@@ -36,10 +38,10 @@ set firewall zone transit member interface {{ vyos_firewall_transit_interface }}
 set firewall zone {{ subnet.name }} description 'Subnet {{ subnet.name }}'
 set firewall zone {{ subnet.name }} member interface {{ subnet.interface }}
 set firewall zone transit from {{ subnet.name }} firewall name ANY-TO-TRANSIT
-set firewall zone {{ subnet.name }} from transit firewall name {{ 'TRANSIT-TO-STUDENTS' if subnet.name in vyos_firewall_student_subnets else 'TRANSIT-TO-ADMIN' }}
+set firewall zone {{ subnet.name }} from transit firewall name {{ 'TRANSIT-TO-STUDENTS' if subnet.name in vyos_firewall_students_can_reach else 'TRANSIT-TO-ADMIN' }}
 {% endfor %}
 
-{% for flow in vyos_firewall_subnet_flows %}
+{% for flow in vyos_firewall_allowed_flows %}
 {% if flow.from in vyos_firewall_subnets | map(attribute='name') and flow.to in vyos_firewall_subnets | map(attribute='name') %}
 set firewall zone {{ flow.to }} from {{ flow.from }} firewall name SUBNET-TO-SUBNET
 {% endif %}

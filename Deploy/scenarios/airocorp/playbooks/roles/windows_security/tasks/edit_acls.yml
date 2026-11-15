@@ -1,0 +1,32 @@
+---
+# Explicit ACEs on AD objects, from the list ad_acls (one item = one ACE). Run on a DC.
+# The work is done by files/edit_acl.ps1 (idempotent, supports check mode). Item keys:
+#   target                 DN or sAMAccountName of the object that receives the ACE
+#   trustee                who gets the right (sAMAccountName, DN or well-known account)
+#   rights                 one ActiveDirectoryRights value or a list (GenericAll, WriteDacl...)
+#   type                   Allow (default) or Deny
+#   object_type            attribute, class or extended right the right is limited to (optional)
+#   inheritance            None (default), All, Descendents, SelfAndChildren, Children
+#   inherited_object_type  class the inherited ACE applies to (optional)
+#   state                  present (default) or absent
+# An ACE on a protected object (adminCount=1: Domain Admins, their members...) is overwritten
+# by SDProp within 60 min: put it on CN=AdminSDHolder,CN=System,<domain> instead
+- name: Edit the ACLs of the AD objects
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', 'edit_acl.ps1') }}"
+    parameters:
+      Target: "{{ acl.target }}"
+      Trustee: "{{ acl.trustee }}"
+      Rights: "{{ [acl.rights] | flatten }}"
+      Type: "{{ acl.type | default('Allow') }}"
+      ObjectType: "{{ acl.object_type | default('') }}"
+      Inheritance: "{{ acl.inheritance | default('None') }}"
+      InheritedObjectType: "{{ acl.inherited_object_type | default('') }}"
+      State: "{{ acl.state | default('present') }}"
+  loop: "{{ ad_acls | default([]) }}"
+  loop_control:
+    loop_var: acl
+    label: >-
+      {{ acl.state | default('present') }}: {{ acl.trustee }}
+      {{ [acl.rights] | flatten | join(',') }}{{ (' (' ~ acl.object_type ~ ')') if acl.object_type is defined else '' }}
+      on {{ acl.target }}

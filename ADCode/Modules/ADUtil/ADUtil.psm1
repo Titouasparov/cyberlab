@@ -44,7 +44,7 @@ class User : SecurityObject {
 
     [hashtable] toHashtable(){
         $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($this.password)
-        $clearPassword = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
+        $clearPassword = [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
         [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
 
         return @{
@@ -83,11 +83,15 @@ class Acl{
     [String] $trustee
     [String] $right
     [AclType]$type
+    # Attribute, class or extended right the right is limited to (member,
+    # User-Force-Change-Password...). Empty: the right applies to the whole object
+    [String]$objectType
 
-    Acl([String]$trustee, [String]$right, [AclType]$type){
+    Acl([String]$trustee, [String]$right, [AclType]$type, [String]$objectType){
         $this.trustee=$trustee
         $this.right=$right
         $this.type=$type
+        $this.objectType=$objectType
     }
 }
 

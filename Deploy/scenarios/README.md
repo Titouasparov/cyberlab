@@ -6,17 +6,16 @@ A scenario is everything specific to one lab. The rest of `Deploy/` is the engin
 
 ```text
 scenarios/<name>/
-├── lab.json            # subnets, machines, firewall flows
+├── lab.json            # subnets, machines, router firewall rules
 ├── groups.json         # student groups
 ├── lab_roles.json      # role of a machine => its Ansible groups
 ├── playbooks/
 │   └── roles/          # roles of the scenario
 ├── files/              # files used by the playbooks
 └── inventory/
-    ├── group_vars/     # *.yml written by hand, *.json generated
-    ├── host_vars/      # generated
+    ├── group_vars/     # written by hand
     ├── groups.yaml     # parent groups (children), written by hand
-    └── hosts.json      # generated
+    └── tf_inventory.yaml  # source of the inventory plugin, reads the Terraform facts
 ```
 
 To add a scenario, create this folder, then follow [Deployment.md](../Deployment.md) with `SCENARIO=<name>`.
