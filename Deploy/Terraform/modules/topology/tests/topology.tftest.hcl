@@ -389,3 +389,81 @@ run "rejects_host_inside_the_dhcp_range" {
   }
   expect_failures = [var.lab]
 }
+
+# subrouter = false: the border is the gateway of every group, no transit network and no router VM
+run "a_lab_without_a_subrouter_is_routed_by_the_border" {
+  command = apply
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      subrouter              = false
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = ["ssh-ed25519 AAAATEST cle-test"]
+      subnets                = { dmz = { id = 20, dhcp = { start = 100, stop = 200 } } }
+      machines = {
+        web = { id = 10, os = "linux", template = "ubuntu", role = "web", interfaces = [{ subnet = "dmz", host = 10 }] }
+      }
+    }
+  }
+
+  assert {
+    condition     = keys(output.networks) == ["alpha/dmz", "bravo/dmz"]
+    error_message = "Without a subrouter there is no transit network"
+  }
+  assert {
+    condition     = length([for key, vm in output.vms : key if vm.kind == "router"]) == 0
+    error_message = "Without a subrouter there is no router VM"
+  }
+  assert {
+    condition     = output.networks["bravo/dmz"].border_ip == "10.20.20.1" && output.networks["bravo/dmz"].router_ip == "10.20.20.1"
+    error_message = "The border must hold .1 of the subnet of each group"
+  }
+  assert {
+    condition     = output.vms["bravo/web"].gateway == "10.20.20.1" && output.vms["bravo/web"].nics[0].address == "10.20.20.10/24"
+    error_message = "Wrong gateway or address for a machine routed by the border"
+  }
+  assert {
+    condition     = [for nic in output.vms["border"].nics : nic.network] == ["wan", "trunk"]
+    error_message = "The NICs of the border must not depend on lab.subrouter"
+  }
+  assert {
+    condition     = output.vms["border"].commands == run.baseline.vms["border"].commands
+    error_message = "lab.subrouter changes the border bootstrap"
+  }
+}
+
+# Without a router, the subnets of a group share one border zone: nothing would filter between them
+run "rejects_several_subnets_without_a_subrouter" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      subrouter              = false
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      subnets                = { dmz = { id = 20 }, intra = { id = 30 } }
+      machines               = {}
+    }
+  }
+  expect_failures = [var.lab]
+}
+
+# These rules are applied by the group router, which does not exist any more
+run "rejects_router_rules_without_a_subrouter" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      subrouter              = false
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      router                 = { students_can_reach = ["dmz"] }
+      subnets                = { dmz = { id = 20 } }
+      machines               = {}
+    }
+  }
+  expect_failures = [var.lab]
+}

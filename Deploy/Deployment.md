@@ -24,6 +24,7 @@ export SCENARIO=airocorp TF_VAR_scenario=airocorp AIROCORP_PROVIDER=proxmox
 Common:
 
 - `scenarios/$SCENARIO/lab.json`: `border.wan_address`, `wan_gateway`, `admin_user`, `admin_password` and `ssh_public_keys`. A machine can set its own `admin_password`, in every group. A subnet can have a `dhcp` range, and each interface of a machine is static (`host`), on DHCP with a reservation (`host` + `dhcp`) or on a pure DHCP lease (`dhcp`): see [Terraform/Lab.md](Terraform/Lab.md)
+- The WAN NIC of the border always has the MAC `00:50:56:01:57:f6`. It is derived from `sha256("border/0")`, so it does not depend on the scenario nor on the hypervisor: ask for a DHCP reservation on it to get a stable `border.wan_address` on a network you do not control
 - `scenarios/$SCENARIO/lab_roles.json`: the Ansible groups of each `role` of `lab.json`
 - `scenarios/$SCENARIO/groups.json`: the groups and their number of students (5 at most)
 - The private key matching `ssh_public_keys` loaded in your agent (`ssh-add ~/.ssh/vyos`): Ansible connects to VyOS with it
@@ -218,27 +219,6 @@ VMware:
 terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab lab-vpn --output-dir ../Wireguard/$SCENARIO
 ```
 
-### Flags
-
-Two flags per machine, different in every group: one on the public desktop (Windows) or in the home
-of the admin user (Linux), readable by any user of the machine, and one on the desktop of the
-Administrator or in `/root`, which takes administrator or root rights. The value is
-`md5(<seed>:<group>:<host>:<level>)`, so a flag says which machine was compromised and at which
-privilege level. The seed is the timestamp of the first run, kept in the file: running the command
-again keeps the flags already handed out, gives its own to a machine added since, and drops the ones
-of the machines that are gone. `--rotate` regenerates everything, for the next session of the TP.
-
-`flags.json` is both what the `flags` playbook reads and the answer key of the teacher: it is
-gitignored and written with mode 600.
-
-```bash
-terraform -chdir=Terraform/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab flags --output scenarios/$SCENARIO/flags.json
-```
-
-```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/flags.yaml
-```
-
 ### vyos
 
 Configures the border (one VIF per group on the trunk, routes, NAT, WireGuard), then the routers (interfaces, DHCP and its reservations), and the firewalls of both.
@@ -282,7 +262,7 @@ sudo wg-quick down lab-admin
 
 ### Everything at once
 
-`site.yaml` runs the steps below in order, from `vyos` to `webapp`:
+`site.yaml` runs the steps below in order, from `vyos` to `flags`. Generate the answer key first (see [Flags](#flags)): the last playbook reads it.
 
 ```bash
 ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/site.yaml -e "@../Wireguard/$SCENARIO/server/vars.json"
@@ -383,6 +363,38 @@ The `.env` is written from the inventory (`db_name`, `db_user`, `db_password`). 
 ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/webapp.yaml
 ```
 
+### Flags
+
+Two flags per machine, different in every group: one on the public desktop (Windows) or in the home
+of the admin user (Linux), readable by any user of the machine, and one on the desktop of the
+Administrator or in `/root`, which takes administrator or root rights. The value is
+`md5(<seed>:<group>:<host>:<level>)`, so a flag says which machine was compromised and at which
+privilege level. The seed is the timestamp of the first run, kept in the file: running the command
+again keeps the flags already handed out, gives its own to a machine added since, and drops the ones
+of the machines that are gone. `--rotate` regenerates everything, for the next session of the TP.
+
+`flags.json` is both what the `flags` playbook reads and the answer key of the teacher: it is
+gitignored and written with mode 600.
+
+Generate the key, Proxmox:
+
+```bash
+terraform -chdir=Terraform/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab flags --output scenarios/$SCENARIO/flags.json
+```
+
+VMware:
+
+```bash
+terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab flags --output scenarios/$SCENARIO/flags.json
+```
+
+Then write the flags on the machines. This playbook reaches them through the admin VPN, so it comes
+after the [vyos](#vyos) and [Admin VPN](#admin-vpn) steps:
+
+```bash
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/flags.yaml
+```
+
 ### Close the internet
 
 Once everything is deployed, take the machines out of `LAB_INSTALLERS`:
@@ -392,6 +404,43 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scen
 ```
 
 Running `lab_network.yaml` without this option puts them back.
+
+### Snapshot
+
+Once the lab is deployed **and** configured, take a reset point. Reverting to it brings the lab back
+in the time of a boot, instead of replaying Terraform and Ansible. This is the last step of a
+deployment, after `site.yaml` and after closing the internet: a snapshot taken earlier would send you
+back to machines that still have to be configured.
+
+Power the lab off first, from the hypervisor UI or with `vim-cmd vmsvc/power.shutdown <vmid>`: a
+snapshot of a running VM taken without its RAM is only crash consistent, and SQL Server and the DC
+then recover at the next boot. The command refuses to do it unless you pass `--memory`, which keeps
+the RAM of every VM on the datastore, or `--allow-running`.
+
+```bash
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab snapshots create --name base --secrets /tmp/vars.json; rm -f /tmp/vars.json
+```
+
+Reset the whole lab, or one group, or the machine of one student:
+
+```bash
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab snapshots revert --name base --secrets /tmp/vars.json; rm -f /tmp/vars.json
+```
+
+```bash
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab snapshots revert --name base --group beta --only wks01 --secrets /tmp/vars.json; rm -f /tmp/vars.json
+```
+
+`list` shows what each VM holds, `delete` removes the snapshot. `--provider proxmox` reads the
+Proxmox API instead of the ESXi, and takes the VM ids from the names of the lab.
+
+A revert leaves out the **border**, because it would lose the WireGuard peers added since the
+snapshot. Pass `--include-border` to revert it too, and then run [VPN profiles](#vpn-profiles) and
+[vyos](#vyos) again, which takes minutes rather than hours.
+
+Two things to watch. The delta of a snapshot grows while the lab runs, so the free space on the
+datastore goes down until the next revert, which discards it. And a VM recreated by Terraform loses
+its snapshots: take them again after a `-replace`.
 
 
 ## Helpful commands
@@ -414,6 +463,38 @@ List the addresses:
 
 ```bash
 terraform -chdir=Terraform/proxmox/02-vms state list
+```
+
+Redeploy the lab of one group. `-replace` takes no wildcard, so the list is built from the state:
+
+```bash
+mapfile -t replace < <(terraform -chdir=Terraform/esxi/03-vms state list | grep '\["beta/' | sed 's/^/-replace=/')
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/esxi/03-vms apply -parallelism=4 -var-file=/tmp/vars.json "${replace[@]}"; rm -f /tmp/vars.json
+```
+
+Then Ansible, limited to that group. Every machine of a group is in `group_<group>`, its router
+included, and the border is added so that the `vyos` step keeps its VIF and its DHCP; the
+configuration of the border is additive, so it does not disturb the other groups:
+
+```bash
+ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/site.yaml -e "@../Wireguard/$SCENARIO/server/vars.json" --limit 'group_beta:lab_border'
+```
+
+Adding a group needs no `-replace`: a plain `apply` creates its VMs, and the border is left alone
+(see [Terraform/Lab.md](Terraform/Lab.md)).
+
+The MAC of each NIC, to request a DHCP reservation or to find a VM on the host. Both stacks pin
+every NIC to the MAC computed by the topology module, so these are the ones the VMs really use, and
+they are known before the VMs exist:
+
+```bash
+terraform -chdir=Terraform/esxi/03-vms output -json lab | jq -r '.vms[] | "\(.name)\t\(.nics[0].mac)"'
+```
+
+The WireGuard profiles of a group, to hand out again after a redeploy:
+
+```bash
+ls ../Wireguard/$SCENARIO/peers/beta/
 ```
 
 ## Troubleshooting

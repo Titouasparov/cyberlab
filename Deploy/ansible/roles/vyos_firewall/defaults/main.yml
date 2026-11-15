@@ -12,6 +12,7 @@ vyos_firewall_students_can_reach: []
 vyos_firewall_allowed_flows: []
 
 # Set to false once the deployment is done: the machines leave LAB_INSTALLERS and lose the internet.
-# vyos_firewall_machines comes from the inventory
+# vyos_firewall_machines comes from the inventory: the machines this VyOS routes
 vyos_firewall_internet: true
+vyos_firewall_machines: []
 vyos_firewall_lab_installers: "{{ vyos_firewall_machines if vyos_firewall_internet | bool else [] }}"

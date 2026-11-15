@@ -34,7 +34,7 @@ additional_domain_users:
 # these Ansible groups. The GPO GRP_WKS_LocalAdmins adds AIROCORP\LA_%ComputerName% to the
 # local Administrators. Members: local_admin_accounts of the host
 local_admin_group_path: "OU=Permissions,OU=Groups,{{ domain_dn }}"
-local_admin_hosts_groups: [workstations, airocorp_management]
+local_admin_hosts_groups: [workstations] #, airocorp_management]
 # Also holds the groups RM_<COMPUTER> (same pattern, GPO GRP_SRV_RemoteManagement adds them
 # to the local Remote Management Users). Created for the targets of winrm_sessions
 

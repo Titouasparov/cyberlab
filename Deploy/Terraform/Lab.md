@@ -13,7 +13,7 @@ Déploie un lab identique par groupe d'étudiants, derrière un VyOS de bordure 
 Tout se décrit dans `scenarios/<nom>/` et vaut pour les deux hyperviseurs :
 
 - `groups.json` : les groupes, leur `id` et leur nombre d'élèves
-- `lab.json` : les subnets et les machines d'un lab
+- `lab.json` : les subnets, les machines et le `subrouter` d'un lab
 
 L'`id` d'un groupe, d'un subnet ou d'une machine ne doit pas changer une fois déployé : les adresses et les VLAN en dépendent.
 
@@ -42,10 +42,27 @@ Le subnet doit avoir une plage `dhcp` pour les deux derniers modes, et un `host`
 | VLAN | `G*100 + S` | `220` |
 | VPN élève | `172.16.<G>.<n>/32` | `172.16.2.3/32` |
 | ID de VM | `10000 + G*100 + machine` | `10210` |
+| Passerelle sans `subrouter` | `.1`, portée par la bordure | `10.20.20.1` |
 
 Limites : 24 groupes, 9 subnets par lab, ids de subnet et de machine jusqu'à 99.
 
 Seule la bordure est sur le trunk. Les routeurs de lab ont une carte réseau par subnet : un routeur compromis ne doit pas pouvoir atteindre les VLAN des autres groupes.
+
+## Lab sans routeur
+
+`"subrouter": false` dans `lab.json` supprime les routeurs de lab. La bordure devient la passerelle de chaque groupe : elle porte le `.1` du subnet sur sa VIF du trunk, y sert le DHCP et le NAT, et il n'y a plus de subnet de transit.
+
+```
+Élève ── WireGuard ── border (WAN + trunk VLAN 4095)
+                        ├─ VLAN 120 ── alpha lab (bordure en 10.10.20.1)
+                        └─ VLAN 220 ── bravo lab (bordure en 10.20.20.1)
+```
+
+C'est le mode des labs simples : une poignée de machines sur un seul subnet, dupliquées par groupe. Un tel lab doit avoir **exactement un subnet** — sans routeur, ses subnets tomberaient dans la même zone de la bordure et rien ne filtrerait entre eux — et ne peut donc pas utiliser `students_can_reach`, `allowed_flows` ni un subnet `management` : Terraform les refuse. L'isolation entre groupes ne change pas : chaque groupe garde son VLAN, sa zone sur la bordure et son subnet VPN.
+
+La coupure d'internet après déploiement reste assurée, par la bordure cette fois, dans la chaîne `FLAT-TO-WAN`.
+
+Le `subrouter` d'un lab déjà déployé ne doit pas changer : il change la passerelle des machines, donc **recrée les VM**. La bordure, elle, n'est pas touchée.
 
 ## Prérequis
 

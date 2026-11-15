@@ -2,7 +2,7 @@
   "border": {
     "wan_address": "192.168.1.50/24",
     "wan_gateway": "192.168.1.254",
-    "memory": 1024
+    "memory": 2048
   },
   "default_admin_user": "admin",
   "default_admin_password": "CyberLab-2026!",
@@ -17,7 +17,7 @@
   ],
   
   "router": {
-    "memory": 1024,
+    "memory": 2048,
     "students_can_reach": [
       "dmz"
     ],
@@ -29,11 +29,6 @@
     ]
   },
   "subnets": {
-    "management":{
-      "id":10,
-      "management":true,
-      "only_for_groups":["alpha"]
-    },
     "dmz": {
       "id": 20,
       "dhcp": {
@@ -50,19 +45,6 @@
     }
   },
   "machines": {
-    "mgmt01":{
-      "id":9,
-      "os":"windows",
-      "template":"winEnterprise",
-      "interfaces":[
-        {
-          "subnet":"management",
-          "host":10
-        }
-      ],
-      "role":"airocorp_mgmt",
-      "only_for_groups":["alpha"]
-    },
     "dmz01": {
       "id": 10,
       "os": "linux",

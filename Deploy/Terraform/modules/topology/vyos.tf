@@ -50,7 +50,8 @@ locals {
     }
   }
 
-  routers = {
+  # subrouter = false: the border is the gateway of every group, no router to create
+  routers = var.lab.subrouter ? {
     for group_name, group in var.groups : "${group_name}/router" => {
       group          = group_name
       name           = "${group_name}-router"
@@ -82,5 +83,5 @@ locals {
         local.vyos_base_commands,
       )
     }
-  }
+  } : {}
 }

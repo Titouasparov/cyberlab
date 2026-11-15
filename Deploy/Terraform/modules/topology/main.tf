@@ -3,7 +3,7 @@
 # group id G, subnet id S :
 #   group range      10.<G*10>.0.0/16
 #   subnet           10.<G*10>.<S>.0/24, gateway .1 (group router)
-#   transit (S = 0)  10.<G*10>.0.0/24, router .1, border .254
+#   transit (S = 0)  10.<G*10>.0.0/24, router .1, border .254 (only with lab.subrouter)
 #   VLAN             G*100 + S
 #   vm id            10000 + G*100 + machine id
 #   VPN students     172.16.<G>.<n>/32

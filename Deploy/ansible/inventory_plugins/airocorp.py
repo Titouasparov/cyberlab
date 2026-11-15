@@ -15,6 +15,7 @@ DOCUMENTATION = r"""
       - Runs C(terraform output -json) in C(Deploy/Terraform/<provider>/*-vms) and reads the C(lab) output.
       - Each VM is added to C(group_<group>), to C(<os>_hosts) and to the Ansible groups mapped to its role in O(role_file).
       - The border and the group routers are also added to C(vyos), C(lab_border) / C(lab_routers), with their VyOS variables.
+      - Without C(lab.subrouter) there is no router: the border holds C(.1) of the subnet of every group and serves their DHCP.
       - The inventory source file must be named C(tf_inventory.yaml) or C(tf_inventory.yml).
     options:
       plugin:
@@ -114,8 +115,8 @@ class InventoryModule(BaseInventoryPlugin):
             else:
                 self.add_machine(vm, roles)
 
-        # the routers are only reachable through the border
-        if "border" in facts["vms"]:
+        # the routers are only reachable through the border. Without lab.subrouter there is none
+        if "border" in facts["vms"] and any(vm["kind"] == "router" for vm in facts["vms"].values()):
             border_ip = self.ip(facts["vms"]["border"]["nics"][0]["address"])
             proxy_command = (
                 "ssh -W %h:%p -q -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "
@@ -145,12 +146,17 @@ class InventoryModule(BaseInventoryPlugin):
         self.inventory.set_variable(hostname, "ansible_user", vm["admin_user"])
         self.inventory.set_variable(hostname, "ansible_password", vm["admin_password"])
 
-    def border_vars(self,facts):
-        """vyos_base variables of the border: one VIF on the trunk and one route per group."""
-        transits = sorted(
-            (net for net in facts["networks"].values() if net["subnet"] == "transit"),
-            key=lambda net: net["vlan"],
-        )
+    def border_vars(self, facts):
+        """vyos_base variables of the border: one trunk VIF per group, and one route per router.
+
+        With lab.subrouter, each group is reached through its transit VIF. Without it there is no
+        router: the border holds .1 of the subnet of every group on the trunk and serves their DHCP.
+        """
+        networks = sorted(facts["networks"].values(), key=lambda net: net["vlan"])
+        transits = [net for net in networks if net["subnet"] == "transit"]
+        # no transit network means no group router: the border is the gateway of every subnet
+        vifs = transits or networks
+
         border_nics = facts["vms"]["border"]["nics"]
         wan_address = border_nics[0]["address"]
         return {
@@ -164,17 +170,10 @@ class InventoryModule(BaseInventoryPlugin):
                 "eth1": {
                     "name": "trunk",
                     "mac": border_nics[1].get("mac"),
-                    "vifs": [
-                        {
-                            "name": net["group"],
-                            "vlan_id": net["vlan"],
-                            "address": f"{net['border_ip']}/24",
-                            "subnet": net["cidr"],
-                        }
-                        for net in transits
-                    ],
+                    "vifs": [self.border_vif(net, facts) for net in vifs],
                 },
             },
+            # the subnets the border routes itself are directly connected: nothing to route
             "vyos_static_routes": [
                 {"prefix": net["group_range"], "next_hop": net["router_ip"]}
                 for net in transits
@@ -186,8 +185,52 @@ class InventoryModule(BaseInventoryPlugin):
                     "name": net["group"],
                     "interface": f"eth1.{net['vlan']}",
                     "vpn_subnet": facts["vpn"]["groups"][net["group"]]["subnet"],
+                    # a group that has a router already has its own filtering on it
+                    "routed": bool(transits),
                 }
-                for net in transits
+                for net in vifs
+            ],
+            # Without a router, the border holds the internet cut of the machines (LAB_INSTALLERS).
+            # Otherwise each router holds the one of its own group
+            "vyos_firewall_machines": [] if transits else sorted(
+                self.ip(nic["address"])
+                for vm in facts["vms"].values()
+                if vm["kind"] == "machine"
+                for nic in vm["nics"]
+                if nic["address"]
+            ),
+        }
+
+    def border_vif(self, net, facts):
+        """One trunk VIF of the border: the transit of a group, or a subnet the border routes itself."""
+        vif = {
+            "name": net["group"] if net["subnet"] == "transit" else f"{net['group']}-{net['subnet']}",
+            "vlan_id": net["vlan"],
+            "address": f"{net['border_ip']}/{net['cidr'].split('/')[1]}",
+            "subnet": net["cidr"],
+        }
+        # the border is the gateway of this subnet, so it serves its DHCP
+        if net["subnet"] != "transit" and net["dhcp"]:
+            vif["dns"] = facts["dns"][0]
+            # Kea wants a subnet-id unique across the whole server, and the border serves every group,
+            # whose subnets share the same subnet id. The VLAN is unique per group x subnet
+            vif["dhcp"] = self.dhcp_service(net, facts, subnet_id=net["vlan"])
+        return vif
+
+    def dhcp_service(self, net, facts, subnet_id=None):
+        """DHCP of a subnet: its range, and a reservation for every NIC that has a fixed host."""
+        first_address = ipaddress.ip_network(net["cidr"]).network_address
+        return {
+            "subnet_id": net["subnet_id"] if subnet_id is None else subnet_id,
+            "range_id": 0,
+            "dhcp_start": str(first_address + net["dhcp"]["start"]),
+            "dhcp_stop": str(first_address + net["dhcp"]["stop"]),
+            # NICs on DHCP with a host: the server always hands them out this address
+            "static_mappings": [
+                {"name": f"{vm['name']}-nic{index}", "mac": nic["mac"], "ip": self.ip(nic["address"])}
+                for vm in facts["vms"].values()
+                for index, nic in enumerate(vm["nics"])
+                if nic["network"] == f"{net['group']}/{net['subnet']}" and nic.get("dhcp") and nic["address"]
             ],
         }
 
@@ -211,21 +254,8 @@ class InventoryModule(BaseInventoryPlugin):
                 "mac": nic.get("mac"),
             }
             if net["dhcp"]:
-                first_address = ipaddress.ip_network(net["cidr"]).network_address
                 interface["dns"] = facts["dns"][0]
-                interface["dhcp"] = {
-                    "subnet_id": net["subnet_id"],
-                    "range_id": 0,
-                    "dhcp_start": str(first_address + net["dhcp"]["start"]),
-                    "dhcp_stop": str(first_address + net["dhcp"]["stop"]),
-                    # NICs on DHCP with a host: the router always hands them out this address
-                    "static_mappings": [
-                        {"name": f"{other['name']}-nic{other_index}", "mac": other_nic["mac"], "ip": self.ip(other_nic["address"])}
-                        for other in facts["vms"].values()
-                        for other_index, other_nic in enumerate(other["nics"])
-                        if other_nic["network"] == nic["network"] and other_nic.get("dhcp") and other_nic["address"]
-                    ],
-                }
+                interface["dhcp"] = self.dhcp_service(net, facts)
             # A management subnet wont be subject to firewall rules we create the flows for it
             if net.get("management") is True:
                 for nic2 in vm["nics"]:

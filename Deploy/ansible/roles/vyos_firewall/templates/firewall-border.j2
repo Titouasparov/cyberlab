@@ -1,4 +1,7 @@
-{# Border: one zone per group (its transit VIF), plus wan and vpn. No rule between two zones = dropped, so a group never reaches another one. #}
+{# Border: one zone per group, plus wan and vpn. No rule between two zones = dropped, so a group never
+   reaches another one. The zone of a group is its transit VIF, or the VIF of its subnet when the lab has
+   no group router (lab.subrouter = false): the border is then the only thing filtering it. #}
+{% set flat_groups = vyos_firewall_groups | selectattr('routed', 'defined') | selectattr('routed', 'equalto', false) | list %}
 set firewall global-options state-policy established action accept
 set firewall global-options state-policy related action accept
 
@@ -11,11 +14,27 @@ set firewall group network-group VPN_ADMIN network {{ vyos_firewall_vpn_admin_su
 set firewall group network-group VPN_{{ group.name | upper }} description 'Students of group {{ group.name }}'
 set firewall group network-group VPN_{{ group.name | upper }} network {{ group.vpn_subnet }}
 {% endfor %}
+{% if flat_groups %}
+{# Without a group router there is no ANY-TO-TRANSIT chain: the border holds the internet cut #}
+set firewall group address-group LAB_INSTALLERS description 'Machines allowed to reach the internet'
+{% for address in vyos_firewall_lab_installers %}
+set firewall group address-group LAB_INSTALLERS address {{ address }}
+{% endfor %}
+{% endif %}
 
 set firewall ipv4 name LAB-TO-WAN default-action accept
 set firewall ipv4 name LAB-TO-WAN rule 5 action drop
 set firewall ipv4 name LAB-TO-WAN rule 5 description 'No access to the local networks of the host'
 set firewall ipv4 name LAB-TO-WAN rule 5 destination group network-group PRIVATE
+{% if flat_groups %}
+set firewall ipv4 name FLAT-TO-WAN default-action drop
+set firewall ipv4 name FLAT-TO-WAN rule 5 action drop
+set firewall ipv4 name FLAT-TO-WAN rule 5 description 'No access to the local networks of the host'
+set firewall ipv4 name FLAT-TO-WAN rule 5 destination group network-group PRIVATE
+set firewall ipv4 name FLAT-TO-WAN rule 10 action accept
+set firewall ipv4 name FLAT-TO-WAN rule 10 description 'Internet during the deployment'
+set firewall ipv4 name FLAT-TO-WAN rule 10 source group address-group LAB_INSTALLERS
+{% endif %}
 set firewall ipv4 name VPN-TO-VPN default-action drop
 set firewall ipv4 name VPN-TO-VPN rule 5 action accept
 set firewall ipv4 name VPN-TO-VPN rule 5 description 'Students cannot reach each other'
@@ -40,9 +59,9 @@ set firewall zone vpn description 'Students and administrators'
 set firewall zone vpn member interface {{ vyos_firewall_vpn_interface }}
 set firewall zone vpn intra-zone-filtering firewall name VPN-TO-VPN
 {% for group in vyos_firewall_groups %}
-set firewall zone {{ group.name }} description 'Transit of group {{ group.name }}'
+set firewall zone {{ group.name }} description '{{ 'Transit of group' if group.routed | default(true) else 'Subnet of group' }} {{ group.name }}'
 set firewall zone {{ group.name }} member interface {{ group.interface }}
 set firewall zone {{ group.name }} from vpn firewall name VPN-TO-{{ group.name | upper }}
 set firewall zone vpn from {{ group.name }} firewall name {{ group.name | upper }}-TO-VPN
-set firewall zone wan from {{ group.name }} firewall name LAB-TO-WAN
+set firewall zone wan from {{ group.name }} firewall name {{ 'LAB-TO-WAN' if group.routed | default(true) else 'FLAT-TO-WAN' }}
 {% endfor %}

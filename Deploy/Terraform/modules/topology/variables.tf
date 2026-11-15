@@ -34,6 +34,8 @@ variable "lab" {
     default_admin_password = string
     # Number of administrator profiles on the VPN
     vpn_admins = optional(number, 1)
+    # false: no router per group, the border holds .1 of the subnet and serves its DHCP
+    subrouter = optional(bool, true)
     border = object({
       wan_address = string
       wan_gateway = string
@@ -89,6 +91,24 @@ variable "lab" {
       contains(keys(var.lab.subnets), name)
     ])
     error_message = "The router block references a subnet that is not defined in subnets."
+  }
+
+  # Without a group router, the subnets of a group land in the same border zone and nothing filters
+  # between them: inter-subnet filtering lives on the router
+  validation {
+    condition     = var.lab.subrouter || length(var.lab.subnets) == 1
+    error_message = "subrouter = false needs exactly one subnet: without a group router, nothing filters between two subnets."
+  }
+
+  # Only a group router carries these
+  validation {
+    condition     = var.lab.subrouter || (length(var.lab.router.students_can_reach) == 0 && length(var.lab.router.allowed_flows) == 0)
+    error_message = "students_can_reach and allowed_flows need subrouter = true: without a router, the students of a group reach its only subnet."
+  }
+
+  validation {
+    condition     = var.lab.subrouter || alltrue([for subnet in var.lab.subnets : !subnet.management])
+    error_message = "A management subnet needs subrouter = true: its flows are opened on the group router."
   }
 
   # 172.16.0.1 is the server

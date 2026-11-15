@@ -1,5 +1,5 @@
 import argparse
-from cyberlab.modules import flags, lab_vpn, wg
+from cyberlab.modules import flags, lab_vpn, wg, snapshots
 
 
 def main():
@@ -23,6 +23,11 @@ def main():
   )
   flags.setup_parser(parser_flags)
 
+  parser_snapshots = subparsers.add_parser(
+        "snapshots", help="Manage snapshots"
+    )
+  snapshots.setup_parser(parser_snapshots)
+
   args = parser.parse_args()
 
   if args.command == "wg":
@@ -31,6 +36,8 @@ def main():
     lab_vpn.run(args)
   elif args.command == "flags":
     flags.run(args)
+  elif args.command == "snapshots":
+    snapshots.run(args)
 
 
 if __name__ == "__main__":

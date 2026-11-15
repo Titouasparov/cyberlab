@@ -1,5 +1,5 @@
 output "networks" {
-  description = "One entry per group x subnet, transit included. Key: <group>/<subnet>"
+  description = "One entry per group x subnet, plus a transit per group with lab.subrouter. Key: <group>/<subnet>"
   value       = local.networks
 }
 

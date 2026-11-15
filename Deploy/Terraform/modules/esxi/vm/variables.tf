@@ -57,10 +57,11 @@ variable "nics" {
     mac     = optional(string)
   }))
 
-  # netplan finds the Linux NICs by MAC, and the router reserves the DHCP addresses on the MAC
+  # Every NIC is pinned to its MAC: netplan and VyOS find their interfaces by it, and the DHCP server
+  # reserves the addresses on it
   validation {
-    condition     = alltrue([for nic in var.nics : (var.os != "windows" || nic.dhcp) ? nic.mac != null : true])
-    error_message = "A NIC of a Linux or VyOS VM, or a NIC using dhcp, needs a mac."
+    condition     = alltrue([for nic in var.nics : nic.mac != null])
+    error_message = "Every NIC needs a mac."
   }
 }
 

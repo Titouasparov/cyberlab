@@ -37,8 +37,9 @@ locals {
       admin_password = try(tostring(vm.admin_password), null)
       commands       = tolist(vm.commands)
       # Fixed MAC of each NIC, derived from <vm name>/<nic index>, within the range VMware allows for
-      # static addresses (00:50:56:00-3f:xx:xx). netplan finds the Linux NICs by MAC, the routers reserve
-      # the DHCP addresses on it, and VyOS pins each ethN name to it (hw-id)
+      # static addresses (00:50:56:00-3f:xx:xx). Both stacks pin it on every NIC: netplan finds the Linux
+      # NICs by MAC, VyOS pins each ethN name to it (hw-id), the DHCP server reserves the addresses on it,
+      # and a MAC is known before the VM exists, so it can be reserved upstream
       nics = tolist([
         for index, nic in vm.nics : merge(nic, {
           mac = format(
