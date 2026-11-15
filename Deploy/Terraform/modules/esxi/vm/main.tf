@@ -90,44 +90,43 @@ locals {
     nic_type  = var.nic_type
     guestinfo = local.guestinfo
   })
+
+  destroy_script = templatefile("${path.module}/templates/destroy.sh.tftpl", {
+    name      = var.name
+    datastore = var.datastore
+  })
 }
 
 resource "terraform_data" "vm" {
   triggers_replace = sha256(local.clone_script)
 
-  # Only self is available at destroy time
+  # Only self is available at destroy time, in the connection block too: the SSH details and the
+  # rendered destroy script are kept in the state rather than read from the variables
   input = {
-    name      = var.name
-    datastore = var.datastore
-    ssh       = "${var.ssh_user}@${var.esxi_host}"
-    password  = var.ssh_password
-    script    = "${path.module}/scripts/destroy.sh"
-    askpass   = "${path.module}/scripts/askpass.sh"
+    host     = var.esxi_host
+    user     = var.ssh_user
+    password = var.ssh_password
+    destroy  = local.destroy_script
   }
 
-  # The environment is not logged, unlike the command. nonsensitive() because Terraform would also hide
-  # the output of the script, which is needed to debug a failed clone and never prints guestinfo.
-  # ssh tries the keys first, then asks askpass.sh for the password
-  provisioner "local-exec" {
-    interpreter = ["bash", "-c"]
-    command     = "printf '%s' \"$CLONE_SCRIPT\" | ssh -o StrictHostKeyChecking=accept-new \"$ESXI_SSH\" sh -s"
-    environment = {
-      CLONE_SCRIPT        = nonsensitive(local.clone_script)
-      ESXI_SSH            = nonsensitive("${var.ssh_user}@${var.esxi_host}")
-      ESXI_PASSWORD       = nonsensitive(var.ssh_password)
-      SSH_ASKPASS         = "${path.module}/scripts/askpass.sh"
-      SSH_ASKPASS_REQUIRE = "force"
-    }
+  # The host key is not checked (the communicator only verifies it when host_key is set). 
+  connection {
+    type     = "ssh"
+    host     = nonsensitive(self.input.host)
+    user     = nonsensitive(self.input.user)
+    password = nonsensitive(self.input.password)
+    timeout  = "2m"
+
+    # The communicator uploads the script with scp before running it
+    script_path = "/tmp/terraform_%RAND%.sh"
   }
 
-  provisioner "local-exec" {
-    when        = destroy
-    interpreter = ["bash", "-c"]
-    command     = "ssh -o StrictHostKeyChecking=accept-new '${self.input.ssh}' sh -s -- '${self.input.name}' '${self.input.datastore}' < '${self.input.script}'"
-    environment = {
-      ESXI_PASSWORD       = self.input.password
-      SSH_ASKPASS         = self.input.askpass
-      SSH_ASKPASS_REQUIRE = "force"
-    }
+  provisioner "remote-exec" {
+    inline = [nonsensitive(local.clone_script)]
+  }
+
+  provisioner "remote-exec" {
+    when   = destroy
+    inline = [nonsensitive(self.input.destroy)]
   }
 }

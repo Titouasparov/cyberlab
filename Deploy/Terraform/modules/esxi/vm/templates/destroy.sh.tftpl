@@ -1,9 +1,10 @@
 #!/bin/sh
-# Runs on the ESXi (busybox sh). Usage: destroy.sh <vm name> <datastore>
+# Runs on the ESXi (busybox sh). Rendered by Terraform and kept in the state: a destroy may only
+# reference self, so the name and the datastore are baked in at create time
 set -eu
 
-NAME="$1"
-DST="/vmfs/volumes/$2/$NAME"
+NAME='${name}'
+DST='/vmfs/volumes/${datastore}/${name}'
 
 VMID=$(vim-cmd vmsvc/getallvms | awk -v name="$NAME" '$2 == name { print $1 }')
 

@@ -62,6 +62,9 @@ Thumbs.db
 *.iso.lock
 downloaded_additional_iso_path_1/
 
+#msi
+*.msi
+
 # Sensitive files
 /Wireguard/
 
