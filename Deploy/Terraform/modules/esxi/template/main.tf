@@ -12,6 +12,7 @@ resource "esxi_guest" "template" {
   guest_name     = var.name
   disk_store     = var.datastore
   ovf_source     = var.ova_path
+  boot_firmware  = var.boot_firmware
   boot_disk_type = "thin"
   power          = "off"
 

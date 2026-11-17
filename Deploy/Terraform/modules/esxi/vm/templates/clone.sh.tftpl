@@ -29,11 +29,15 @@ for disk in "$SRC"/*.vmdk; do
   vmkfstools -i "$disk" "$DST/$(basename "$disk")" -d thin
 done
 
+# The EFI boot entries live in the NVRAM. It is copied under the clone's own name and the vmx
+# points at it explicitly: with no nvram line, ESXi derives the file name from the vmx, so the
+# template's NVRAM would be ignored and the clone would start on a blank one. An EFI VM with a
+# blank NVRAM has no boot entry and stops in the EFI boot manager instead of booting the disk.
 if [ -f "$SRC/$TEMPLATE.nvram" ]; then
-  cp "$SRC/$TEMPLATE.nvram" "$DST/$TEMPLATE.nvram"
+  cp "$SRC/$TEMPLATE.nvram" "$DST/$NAME.nvram"
 fi
 
-grep -i -v -E '^(displayName|firmware|numvcpus|cpuid\.coresPerSocket|memSize|vc\.uuid|sched\.swap\.derivedName|msg\.autoAnswer) |^(ethernet[0-9]+|guestinfo|uuid|migrate)\.' "$SRC/$TEMPLATE.vmx" > "$DST/$NAME.vmx"
+grep -i -v -E '^(displayName|firmware|numvcpus|cpuid\.coresPerSocket|memSize|vc\.uuid|sched\.swap\.derivedName|msg\.autoAnswer|nvram) |^(ethernet[0-9]+|guestinfo|uuid|migrate)\.' "$SRC/$TEMPLATE.vmx" > "$DST/$NAME.vmx"
 %{ if guest_os != null ~}
 sed -i '/^guestOS /d' "$DST/$NAME.vmx"
 %{ endif ~}
@@ -41,6 +45,7 @@ sed -i '/^guestOS /d' "$DST/$NAME.vmx"
 cat >> "$DST/$NAME.vmx" <<'VMX'
 displayName = "${name}"
 firmware = "${firmware}"
+nvram = "${name}.nvram"
 %{ if guest_os != null ~}
 guestOS = "${guest_os}"
 %{ endif ~}

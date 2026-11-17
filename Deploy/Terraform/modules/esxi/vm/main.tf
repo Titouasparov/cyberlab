@@ -77,8 +77,13 @@ locals {
     datastore = var.datastore
     # clone.sh filters the firmware line out of the source vmx, so it has to be set back here
     firmware = var.firmware
-    # set the guest os because the template is linux and the VM is windows, otherwise it boots to the EFI boot manager
-    guest_os  = var.os == "linux" ? "ubuntu-64" : null
+    # The EFI firmware of the ESXi only builds a boot order for a known guest OS: with guestOS
+    # "other" it never tries the disk and stops on "No compatible bootloader found". The OVA import
+    # leaves every template on "other", so each clone has to be given a real guest OS here. These
+    # are vmx spellings (hyphen), not vSphere API ids, and they have to be ids the ESXi itself
+    # knows: an unknown one still boots but hostd reports the VM as otherGuest. ESXi 7.0.3 stops at
+    # debian11-64, which is close enough for a Debian-based VyOS.
+    guest_os  = lookup({ linux = "ubuntu-64", vyos = "debian11-64" }, var.os, null)
     cpus      = var.cpus
     memory    = var.memory
     nics      = local.nics
