@@ -70,10 +70,14 @@ source "proxmox-iso" "base-linux" {
         iso_storage_pool = "local"
     }
 
-    efi_config {
-        efi_storage_pool  = var.target_storage
-        pre_enrolled_keys = false
-        efi_type          = "4m"
+    # UEFI only: a seabios template must not carry an efidisk0
+    dynamic "efi_config" {
+        for_each = var.bios == "ovmf" ? [1] : []
+        content {
+            efi_storage_pool  = var.target_storage
+            pre_enrolled_keys = false
+            efi_type          = "4m"
+        }
     }
 
     # Add interfaces

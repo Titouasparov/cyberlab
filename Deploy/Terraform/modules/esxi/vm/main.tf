@@ -75,8 +75,8 @@ locals {
     name      = var.name
     template  = var.template
     datastore = var.datastore
-    # need to specify the firmware because the template is BIOS and the VM is EFI, otherwise it boots to the EFI boot manager
-    firmware = var.os == "vyos" ? "bios" : "efi"
+    # clone.sh filters the firmware line out of the source vmx, so it has to be set back here
+    firmware = var.firmware
     # set the guest os because the template is linux and the VM is windows, otherwise it boots to the EFI boot manager
     guest_os  = var.os == "linux" ? "ubuntu-64" : null
     cpus      = var.cpus

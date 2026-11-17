@@ -40,6 +40,17 @@ variable "os" {
   }
 }
 
+variable "firmware" {
+  type        = string
+  default     = "efi"
+  description = "Must match the bios of the Packer template: ovmf -> efi, seabios -> bios"
+
+  validation {
+    condition     = contains(["efi", "bios"], var.firmware)
+    error_message = "firmware must be efi or bios."
+  }
+}
+
 variable "cpus" {
   type = number
 }

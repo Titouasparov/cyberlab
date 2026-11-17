@@ -1,5 +1,5 @@
 template_name  = "template-vyos-router"
-bios = "seabios"
+bios = "ovmf"
 
 
 ssh_username = "vyos"
