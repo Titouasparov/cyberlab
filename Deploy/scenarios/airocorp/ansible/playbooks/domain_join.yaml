@@ -1,0 +1,44 @@
+---
+# Each member joins the domain of its group (domain_name, from group_vars/<domain>_domain.yaml).
+# Only the Windows hosts: a Linux host put in a domain group by mistake is left out
+- name: Join Windows machines to the Active Directory domain
+  hosts: domain_members:&windows_hosts
+
+  tasks:
+    - name: Configure dns 
+      ansible.windows.win_dns_client:
+        adapter_names: "*"
+        dns_servers: "{{ domain_dcs | map('extract', hostvars, 'ansible_host') | list }}"
+    - name: Join the Active Directory domain
+      microsoft.ad.membership:
+        dns_domain_name: "{{ domain_name }}"
+        domain_admin_user: "Administrator@{{ domain_name}}"
+        domain_admin_password: "{{ domain_password }}"
+        domain_ou_path: "{{ computer_ou | default('') }}"
+        state: domain
+      register: domain_join_result
+
+    - name: Reboot the machine if it just joined the domain
+      ansible.windows.win_reboot:
+        msg: "Reboot required after joining the Active Directory domain."
+      when: domain_join_result.reboot_required
+
+    # WinRM writes WSMAN/<name> and WSMAN/<name>.<domain> on its own computer account when the
+    # service starts, with the validated write SELF holds, but it only tries once per start: if
+    # no DC answers at that boot it logs the event 10154 and never tries again. Without these
+    # SPNs Kerberos cannot prove the identity of this machine, so CredSSP refuses to delegate
+    # the credentials to it (role windows_security, tasks_from winrm_credssp_client). Written
+    # from the DC so that the result does not depend on the boot order of the lab.
+    # The object is named after ad_name, not inventory_hostname (<group>-<host>), and no name is
+    # given here: microsoft.ad.computer renames the account when name differs from identity
+    - name: Register the WSMAN SPNs
+      microsoft.ad.computer:
+        identity: "{{ ad_name }}"
+        spn:
+          add:
+            - "WSMAN/{{ ad_name }}"
+            - "WSMAN/{{ ad_fqdn }}"
+        domain_username: "{{ domain_username }}"
+        domain_password: "{{ domain_password }}"
+        state: present
+      delegate_to: "{{ domain_dcs | first }}"

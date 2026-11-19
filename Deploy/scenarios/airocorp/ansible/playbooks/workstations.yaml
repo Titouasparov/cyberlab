@@ -1,0 +1,91 @@
+---
+# The workstation only needs to join the domain of its group, which is done by domain_join.yaml.
+# This play checks the result and leaves the domain users a way in.
+- name: Workstations
+  hosts: workstations
+
+  tasks:
+    - name: Allow Remote Desktop
+      ansible.windows.win_regedit:
+        path: HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server
+        name: fDenyTSConnections
+        data: 0
+        type: dword
+
+    - name: Open the firewall for Remote Desktop
+      community.windows.win_firewall_rule:
+        name: "Lab - Remote Desktop"
+        localport: 3389
+        action: allow
+        direction: in
+        protocol: tcp
+        state: present
+        enabled: true
+
+    # In a VM, sleep cuts the network: RDP sessions and Ansible lose the machine.
+    # Policy keys (as the GPO writes them): they win over the active power plan. 0 = never
+    - name: Never sleep, hibernate nor turn the display off
+      ansible.windows.win_regedit:
+        path: "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\{{ item.guid }}"
+        name: "{{ item.name }}"
+        data: 0
+        type: dword
+      loop:
+        # sleep after
+        - { guid: 29F6C1DB-86DA-48C5-9FDB-F2B67B1F44DA, name: ACSettingIndex }
+        - { guid: 29F6C1DB-86DA-48C5-9FDB-F2B67B1F44DA, name: DCSettingIndex }
+        # hibernate after
+        - { guid: 9D7815A6-7EE4-497E-8888-515A05F02364, name: ACSettingIndex }
+        - { guid: 9D7815A6-7EE4-497E-8888-515A05F02364, name: DCSettingIndex }
+        # turn the display off after
+        - { guid: 3C0BC021-C8A8-4E07-A973-6B14CBCB2B7E, name: ACSettingIndex }
+        - { guid: 3C0BC021-C8A8-4E07-A973-6B14CBCB2B7E, name: DCSettingIndex }
+      loop_control:
+        label: "{{ item.guid }} {{ item.name }}"
+
+    # So that their first RDP session skips "Setting everything up for you"
+    - name: Create workstation users local directory
+      ansible.builtin.include_role:
+        name: create_local_user_directory
+      vars:
+        user_directory_user: "{{ workstation_user.name }}"
+        user_directory_password: "{{ workstation_user.password }}"
+      loop: "{{ workstation_users }}"
+      loop_control:
+        loop_var: workstation_user
+        label: "{{ workstation_user.name }}"
+
+    # CredSSP from the workstation to the targets of winrm_sessions (allow), by short name or by FQDN
+    - name: Delegate the credentials to the targets of the WinRM sessions with CredSSP
+      ansible.builtin.import_role:
+        name: windows_security
+        tasks_from: winrm_credssp_client
+      vars:
+        # The policy entry must carry the name typed in Enter-PSSession, so the guest name
+        credssp_stations: "{{ winrm_sessions | default([]) | map(attribute='target') | unique | map('extract', hostvars, 'ad_name') | list }}"
+        winrm_credssp_delegate_to: "{{ credssp_stations + (credssp_stations | map('regex_replace', '$', '.' ~ domain_name) | list) }}"
+
+    # An admin keeps a CredSSP session open to the targets of winrm_sessions. The user may
+    # open it as a member of RM_<TARGET> (ad_objects.yaml, GPO GRP_SRV_RemoteManagement)
+    - name: Keep the CredSSP sessions open
+      ansible.builtin.include_role:
+        name: winrm_connection
+      vars:
+        winrm_connection_target: "{{ hostvars[session.target].ad_name }}"
+        winrm_connection_user: "{{ domain_short_name }}\\{{ session.user }}"
+        winrm_connection_password: "{{ session.password }}"
+        winrm_connection_task_name: "winrmConnection_{{ session.target }}"
+      loop: "{{ winrm_sessions | default([]) }}"
+      loop_control:
+        loop_var: session
+        label: "{{ session.user }} -> {{ session.target }}"
+
+    # KeePassXC with the management database left in the Documents folder of the user: its
+    # master password is meant to be crackable, the entries open other machines of the lab
+    - name: Install KeePassXC and drop the management database
+      ansible.builtin.include_role:
+        name: keepass
+      vars:
+        keepass_user: "{{ workstation_users.1.name }}"
+        keepass_password: "{{ workstation_users.1.password }}"
+        keepass_database_src: "{{ playbook_dir }}/../airocorp_management.kdbx"

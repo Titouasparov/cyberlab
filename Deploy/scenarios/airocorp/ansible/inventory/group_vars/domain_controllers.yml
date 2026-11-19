@@ -1,0 +1,10 @@
+ad_src_scripts_path: "{{ playbook_dir }}/../../../../../ADCode"
+ad_dst_scripts_path: "C:/Users/{{ansible_user}}/Documents/"
+
+# One file for every domain, keyed by domain name: genAD -DomainName picks the right one
+AD_json_data: "{{ playbook_dir }}/../ad.json"
+AD_json_data_dst: "C:/Users/{{ansible_user}}/Documents/ADCode/log/out.json"
+
+# GPO backups (Backup-GPO), imported by ad_populate. The trailing / copies the content
+gpo_src_path: "{{ playbook_dir }}/../gpos/"
+gpo_dst_path: C:\GPOBackups

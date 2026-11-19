@@ -1,0 +1,21 @@
+# The settings of a domain (domain_name, domain_group, domain_password, gMSAs...) are in
+# group_vars/<domain>_domain.yaml: each host gets those of the domain it belongs to.
+domain_dn: "DC={{ domain_name.split('.') | join(',DC=') }}"
+# NetBIOS name of the domain (AIROCORP)
+domain_short_name: "{{ domain_name.split('.')[0] | upper }}"
+domain_username: "Administrator"
+
+
+# name of the lab (name of the group ie. alpha,beta...)
+lab_name: "{{ group_names | select('match', '^group_') | first | regex_replace('^group_', '') }}"
+# all hosts in this group
+lab_hosts: "{{ groups['group_' ~ lab_name] }}"
+# Domain controllers of the domain of the host, in its lab, one or several
+domain_dcs: "{{ groups['domain_controllers'] | default([]) | intersect(groups[domain_group]) | intersect(lab_hosts) }}"
+
+#The hostname inside the lab (not the ansible inventory hostname which is <group>-<hostname>)
+ad_name: "{{ lab_hostname | default(inventory_hostname) | upper }}"
+# Computer accounts end with $ (if applicable)
+ad_account: "{{ ad_name }}$"
+# For Kerberos and for anything a client connects to by name
+ad_fqdn: "{{ ad_name | lower }}.{{ domain_name | default('') }}"

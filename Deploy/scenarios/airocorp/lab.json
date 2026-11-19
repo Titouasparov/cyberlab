@@ -19,7 +19,7 @@
   "router": {
     "memory": 2048,
     "students_can_reach": [
-      "dmz"
+      "dmz","intra"
     ],
     "allowed_flows": [
       {

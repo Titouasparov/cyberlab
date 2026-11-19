@@ -1,5 +1,0 @@
-#SPDX-License-Identifier: MIT-0
----
-# defaults file for vyos_wireguard
-wireguard_port: 51820
-wireguard_config_dir: "{{ playbook_dir }}/files/wireguard"

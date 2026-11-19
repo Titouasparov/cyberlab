@@ -1,0 +1,19 @@
+---
+# DBeaver on the workstations, with a saved connection to the SQL Server of their lab,
+# using the SQL login created by mssql.yaml (mssql_impersonate_login).
+# Run it before closing the internet: DBeaver and the JDBC driver are downloaded.
+- name: DBeaver on the workstations
+  hosts: workstations
+
+  vars:
+    # SQL Server of the same domain and of the same lab as the workstation
+    dbeaver_sql_server: "{{ groups['mssql_servers'] | intersect(groups[domain_group]) | intersect(lab_hosts) | first }}"
+
+  tasks:
+    - name: Install DBeaver
+      ansible.builtin.import_role:
+        name: dbeaver
+      vars:
+        dbeaver_sql_host: "{{ hostvars[dbeaver_sql_server].ad_fqdn }}"
+        dbeaver_user: "{{ hostvars[dbeaver_sql_server].mssql_impersonate_login }}"
+        dbeaver_password: "{{ hostvars[dbeaver_sql_server].mssql_impersonate_password }}"

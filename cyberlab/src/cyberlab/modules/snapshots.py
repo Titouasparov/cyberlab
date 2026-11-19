@@ -7,6 +7,7 @@ group can be reset alone; the connection details come from the decrypted `secret
 
 import argparse
 import json
+import os
 import re
 import ssl
 import sys
@@ -245,7 +246,11 @@ class ProxmoxProvider:
 
     def getCurrentVms(self):
         for vm in self.request(""):
-            self.current_vms.setdefault(vm["name"], {})["vm_id"] = vm["vmid"]
+            # A VM with no name set is not one of ours, and the API leaves the key out entirely
+            name = vm.get("name")
+            if not name:
+                continue
+            self.current_vms.setdefault(name, {})["vm_id"] = vm["vmid"]
         return self.current_vms
 
     def getCurrentSnapshots(self):
@@ -303,7 +308,20 @@ def shell_quote(value):
 def provider_of(args, secrets):
     """The provider named on the command line, built from the decrypted secrets."""
     if args.provider == "esxi":
-        esxi = secrets["esxi"]
+        hosts = secrets.get("esxi_hosts")
+        if hosts is None:
+            # Secrets written before the hosts were keyed by Terraform workspace
+            esxi = secrets["esxi"]
+        else:
+            # Same key as the Terraform workspace, so the snapshots follow the lab that was applied
+            workspace = os.environ.get("TF_WORKSPACE")
+            if workspace is None and len(hosts) == 1:
+                workspace = next(iter(hosts))
+            if workspace not in hosts:
+                raise SystemExit(
+                    f"Set TF_WORKSPACE to the ESXi to act on, one of: {', '.join(sorted(hosts))}"
+                )
+            esxi = hosts[workspace]
         return EsxiProvider(esxi["esxi_host"], esxi["username"], esxi["password"])
     proxmox = secrets["proxmox"]
     return ProxmoxProvider(

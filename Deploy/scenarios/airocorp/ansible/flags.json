@@ -1,0 +1,69 @@
+{
+  "hosts": {
+    "alpha-dc01": {
+      "flags": {
+        "root": "ccb82e1c16a4f59304f5eb2af439fa20",
+        "user": "5b09a7393d953f716b4bf904407b3677"
+      },
+      "group": "alpha",
+      "os": "windows"
+    },
+    "alpha-dmz01": {
+      "flags": {
+        "root": "03a28b0a98c98d6b96e02815db55ceb8",
+        "user": "cb5011311f58331f25a15d1ecbc1d06a"
+      },
+      "group": "alpha",
+      "os": "linux"
+    },
+    "alpha-sql01": {
+      "flags": {
+        "root": "26164184a914f4054c458f2df68cc742",
+        "user": "34cdc8917afcf81dc69082f3a5302641"
+      },
+      "group": "alpha",
+      "os": "windows"
+    },
+    "alpha-wks01": {
+      "flags": {
+        "root": "ddf9ce82958425430c109596343dff85",
+        "user": "af8250e3cdf5ad39ce403a15584ce476"
+      },
+      "group": "alpha",
+      "os": "windows"
+    },
+    "beta-dc01": {
+      "flags": {
+        "root": "1b7aaad767c6dd15b5ed35808b57385a",
+        "user": "68e44114cc96b88744f43409bb98eb74"
+      },
+      "group": "beta",
+      "os": "windows"
+    },
+    "beta-dmz01": {
+      "flags": {
+        "root": "541fcfc9d4983334df503ebefed59787",
+        "user": "2c550490fb103d37cca1365dd694fcec"
+      },
+      "group": "beta",
+      "os": "linux"
+    },
+    "beta-sql01": {
+      "flags": {
+        "root": "54cb217ddccac881025ef8c4f329d104",
+        "user": "63bb4d5a2b99ccbfd3b28a48bcd321e0"
+      },
+      "group": "beta",
+      "os": "windows"
+    },
+    "beta-wks01": {
+      "flags": {
+        "root": "3cdc78041b57c9b43865efd7ca38f9c5",
+        "user": "abd89fa7fca314f470cc76b977e95250"
+      },
+      "group": "beta",
+      "os": "windows"
+    }
+  },
+  "seed": "1794702185.2526622"
+}

@@ -1,47 +1,48 @@
 # Deployment
 
-Deploys the multi-group lab on Proxmox or VMware ESXi. Design and addressing rules: [Terraform/Lab.md](Terraform/Lab.md).
+Deploys the multi-group lab on Proxmox or VMware ESXi. Design and addressing rules: [scenarios/common/Terraform/Lab.md](scenarios/common/Terraform/Lab.md).
 
 Run every command from `Deploy/`. The secrets are decrypted to a temporary file for the duration of each command.
 
 A lab is described in `scenarios/<name>/` (see [scenarios/README.md](scenarios/README.md)). Choose the scenario and the hypervisor once per shell:
 
 ```bash
-export SCENARIO=airocorp TF_VAR_scenario=airocorp AIROCORP_PROVIDER=proxmox
+export SCENARIO=airocorp AIROCORP_PROVIDER=proxmox TF_WORKSPACE=esxi1
 ```
 
-`AIROCORP_PROVIDER` (`proxmox` or `esxi`, `esxi` by default) tells the Ansible inventory which Terraform stack to read (see [Ansible inventory](#ansible-inventory)).
+`SCENARIO` only drives the Ansible paths: Terraform takes the scenario from the directory its root lives in. `TF_WORKSPACE` names the ESXi to act on: each host is a Terraform workspace, and the credentials of `esxi_hosts` in `secrets.enc.yaml` are read with that key, so the state of one host can never be applied against another. It overrides `terraform workspace select`, and the `cyberlab` commands read it too. `AIROCORP_PROVIDER` (`proxmox` or `esxi`, `esxi` by default) tells the Ansible inventory which Terraform root to read (see [Ansible inventory](#ansible-inventory)).
 
 | Step | Tool | Proxmox | VMware |
 |---|---|---|---|
-| 1 - Network | Terraform | `proxmox/01-network` | `esxi/01-network` |
-| 2 - Templates | Packer, then Terraform on ESXi | built directly on the host | OVA, imported by `esxi/02-templates` |
-| 3 - VMs | Terraform | `proxmox/02-vms` | `esxi/03-vms` |
+| 1 - Network | Terraform | `terraform/providers/proxmox/01-network` | `terraform/providers/esxi`, with step 3 |
+| 2 - Templates | Packer, then Terraform on ESXi | built directly on the host | OVA, imported by `common/Terraform/providers/esxi/templates` |
+| 3 - VMs | Terraform | `terraform/providers/proxmox/02-vms` | `terraform/providers/esxi`, with step 1 |
 | 4 - Populate VMs | Ansible | same | same |
 
 ## Prerequisite
 
 Common:
 
-- `scenarios/$SCENARIO/lab.json`: `border.wan_address`, `wan_gateway`, `admin_user`, `admin_password` and `ssh_public_keys`. A machine can set its own `admin_password`, in every group. A subnet can have a `dhcp` range, and each interface of a machine is static (`host`), on DHCP with a reservation (`host` + `dhcp`) or on a pure DHCP lease (`dhcp`): see [Terraform/Lab.md](Terraform/Lab.md)
+- `scenarios/$SCENARIO/lab.json`: `border.wan_address`, `wan_gateway`, `admin_user`, `admin_password` and `ssh_public_keys`. A machine can set its own `admin_password`, in every group. A subnet can have a `dhcp` range, and each interface of a machine is static (`host`), on DHCP with a reservation (`host` + `dhcp`) or on a pure DHCP lease (`dhcp`): see [scenarios/common/Terraform/Lab.md](scenarios/common/Terraform/Lab.md)
 - The WAN NIC of the border always has the MAC `00:50:56:01:57:f6`. It is derived from `sha256("border/0")`, so it does not depend on the scenario nor on the hypervisor: ask for a DHCP reservation on it to get a stable `border.wan_address` on a network you do not control
-- `scenarios/$SCENARIO/lab_roles.json`: the Ansible groups of each `role` of `lab.json`
+- `scenarios/$SCENARIO/ansible/lab_roles.json`: the Ansible groups of each `role` of `lab.json`
 - `scenarios/$SCENARIO/groups.json`: the groups and their number of students (5 at most)
 - The private key matching `ssh_public_keys` loaded in your agent (`ssh-add ~/.ssh/vyos`): Ansible connects to VyOS with it
 - `wireguard-tools` and `sudo` on the machine running Ansible, for the admin VPN
-- Ansible dependencies, from `Deploy/ansible`: `uv pip install -r requirements.txt` and `ansible-galaxy collection install -r requirements.yml`
+- Ansible dependencies, from `Deploy/scenarios/common/ansible`: `uv pip install -r requirements.txt` and `ansible-galaxy collection install -r requirements.yml`
 
 Proxmox:
 
 - Add your SSH key to `authorized_keys` on the Proxmox instance
-- Set `templates` (VM ids of the templates, `winserver2022-mssql` included) and `border_wan_address` in `Terraform/proxmox/02-vms/variables.auto.tfvars`. This address replaces `border.wan_address` of `lab.json` and must differ from the ESXi border if both labs share a LAN
+- Set `templates` (VM ids of the templates, `winserver2022-mssql` included) and `border_wan_address` in `scenarios/$SCENARIO/terraform/providers/proxmox/02-vms/variables.auto.tfvars`. This address replaces `border.wan_address` of `lab.json` and must differ from the ESXi border if both labs share a LAN
 - `snippets` enabled on the snippets datastore (`local` by default)
 
 VMware:
 
-- SSH enabled on the ESXi. Terraform tries your key, then `esxi.password` from `secrets.enc.yaml`
+- SSH enabled on the ESXi. Terraform tries your key, then `esxi_hosts.<workspace>.password` from `secrets.enc.yaml`
+- One workspace per host, in the lab root and in the templates root: `terraform -chdir=<root> workspace new esxi2`. Add the host under `esxi_hosts` in the secrets, and its `border_wan_addresses` entry in the lab root when both borders share a LAN
 - `ovftool` and an `ssh` client on the machine running Terraform
-- Set `datastore` in `Terraform/esxi/*/variables.auto.tfvars`
+- Set `datastore` in `scenarios/$SCENARIO/terraform/providers/esxi/variables.auto.tfvars` and in `scenarios/common/Terraform/providers/esxi/templates/variables.auto.tfvars`
 
 ## 1 - Network
 
@@ -52,15 +53,17 @@ Creates the networks of each group: one for transit to the border, plus one per 
 Creates its own zone (`cyblab`) and bridge (`vmbrcyb`).
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/proxmox/01-network apply -var-file=/tmp/vars.json; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/proxmox/01-network apply -var-file=/tmp/vars.json; rm -f /tmp/vars.json
 ```
 
 ### VMware
 
 Creates `vSwitchLab`, which has no uplink, and its port groups. Only the border connects it to the outside.
 
+On ESXi the networks and the VMs share one root, so this command also does step 3. Applying it now and again after the templates is fine: the second run only adds the VMs.
+
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/esxi/01-network apply -var-file=/tmp/vars.json; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi apply -var-file=/tmp/vars.json; rm -f /tmp/vars.json
 ```
 
 ## 2 - Templates
@@ -146,7 +149,7 @@ packer build -only="windows.vmware-iso.base-windows" -var-file="packer/Env_Windo
 Import the OVA on the ESXi:
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/esxi/02-templates apply -var-file=/tmp/vars.json; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/common/Terraform/providers/esxi/templates apply -var-file=/tmp/vars.json; rm -f /tmp/vars.json
 ```
 
 ## 3 - VMs
@@ -158,7 +161,7 @@ Changing the CPU, memory, a network card or the `cloud-init` config **recreates*
 ### Proxmox
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/proxmox/02-vms apply -var-file=/tmp/vars.json; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/proxmox/02-vms apply -var-file=/tmp/vars.json; rm -f /tmp/vars.json
 ```
 
 ### VMware
@@ -166,7 +169,7 @@ sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir
 The disks are copied on the ESXi itself with `vmkfstools`. `-parallelism` limits the simultaneous copies.
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/esxi/03-vms apply -parallelism=4 -var-file=/tmp/vars.json; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi apply -parallelism=4 -var-file=/tmp/vars.json; rm -f /tmp/vars.json
 ```
 
 ## 4 - Populate VMs
@@ -175,21 +178,21 @@ Same steps on both hypervisors.
 
 ### Ansible inventory
 
-Nothing to generate: the `airocorp` inventory plugin (`ansible/inventory_plugins/airocorp.py`, enabled by `scenarios/$SCENARIO/inventory/tf_inventory.yaml`) runs `terraform output -json` in `Terraform/<provider>/*-vms` each time Ansible starts. A new `apply` is seen by the next playbook.
+Nothing to generate: the `airocorp` inventory plugin (`scenarios/common/ansible/inventory_plugins/airocorp.py`, enabled by `scenarios/$SCENARIO/ansible/inventory/tf_inventory.yaml`) runs `terraform output -json` in `scenarios/$SCENARIO/terraform/providers/<provider>` each time Ansible starts (in its `*-vms` root when the provider has several, as on Proxmox). A new `apply` is seen by the next playbook.
 
 The provider comes from `AIROCORP_PROVIDER`, or from `provider:` in `tf_inventory.yaml`, which wins over the variable. With the wrong provider, Ansible targets the machines of the other hypervisor: on Proxmox, the border is on `border_wan_address` and not on `border.wan_address` of `lab.json`.
 
 To check what Ansible sees:
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-inventory -i ansible/inventory -i scenarios/$SCENARIO/inventory --graph
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-inventory -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory --graph
 ```
 
 | Built from | Content |
 |---|---|
 | the Terraform output | hosts and `ansible_host` (first NIC), `group_<group>`, `<os>_hosts`, `vyos` / `lab_border` / `lab_routers`, network and firewall variables of each VyOS, user and password of each machine |
-| `scenarios/$SCENARIO/lab_roles.json` | the Ansible groups of each machine, from its `role` |
-| `scenarios/$SCENARIO/inventory/groups.yaml` | the parent groups (domains…), written by hand |
+| `scenarios/$SCENARIO/ansible/lab_roles.json` | the Ansible groups of each machine, from its `role` |
+| `scenarios/$SCENARIO/ansible/inventory/groups.yaml` | the parent groups (domains…), written by hand |
 
 How Ansible reaches each host:
 
@@ -201,7 +204,7 @@ How Ansible reaches each host:
 
 A machine whose first NIC is on a pure DHCP lease has no `ansible_host`: its address is only known at boot.
 
-The variables written by hand are in YAML: `ansible/inventory/group_vars` for what all scenarios share, `scenarios/$SCENARIO/inventory/group_vars` for the scenario.
+The variables written by hand are in YAML: `scenarios/common/ansible/inventory/group_vars` for what all scenarios share, `scenarios/$SCENARIO/ansible/inventory/group_vars` for the scenario.
 
 ### VPN profiles
 
@@ -210,13 +213,13 @@ One profile per student, in `../Wireguard/$SCENARIO/peers/<group>/`, and one per
 Proxmox:
 
 ```bash
-terraform -chdir=Terraform/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab lab-vpn --output-dir ../Wireguard/$SCENARIO
+terraform -chdir=scenarios/$SCENARIO/terraform/providers/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab lab-vpn --output-dir ../Wireguard/$SCENARIO
 ```
 
 VMware:
 
 ```bash
-terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab lab-vpn --output-dir ../Wireguard/$SCENARIO
+terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi output -json lab | uv run --project ../cyberlab cyberlab lab-vpn --output-dir ../Wireguard/$SCENARIO
 ```
 
 ### vyos
@@ -226,7 +229,7 @@ Configures the border (one VIF per group on the trunk, routes, NAT, WireGuard), 
 Each VyOS first pins `eth<n>` to the MAC of its NIC `n` (`hw-id`, MACs fixed by Terraform), then reboots if a name changed: otherwise the address of a subnet could land on another subnet.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory ansible/playbooks/lab_network.yaml -e "@../Wireguard/$SCENARIO/server/vars.json"
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/common/ansible/playbooks/lab_network.yaml -e "@../Wireguard/$SCENARIO/server/vars.json"
 ```
 
 | From | To | Result |
@@ -265,7 +268,7 @@ sudo wg-quick down lab-admin
 `site.yaml` runs the steps below in order, from `vyos` to `flags`. Generate the answer key first (see [Flags](#flags)): the last playbook reads it.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/site.yaml -e "@../Wireguard/$SCENARIO/server/vars.json"
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/site.yaml -e "@../Wireguard/$SCENARIO/server/vars.json"
 ```
 
 ### dc
@@ -273,14 +276,14 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scen
 Creates the forest of each domain on its DC. The settings of a domain (`domain_name`, `domain_password`, gMSAs…) are in `inventory/group_vars/<domain>_domain.yaml`.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/domain_controllers.yaml
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/domain_controllers.yaml
 ```
 
 ### ad objects
 
 Populates each domain with `ADCode` and `ad.json` (OUs, users, groups; one key per domain name), then creates the gMSAs and the computer accounts of the servers that use them. Can be run again. Before the join: the servers join already in the groups of their gMSA.
 
-It also imports and links the GPOs of `scenarios/$SCENARIO/gpos` (`gpos` in `group_vars/<domain>_domain.yaml`; made in GPMC, saved with `Backup-GPO`, one `manifest.xml` for all), and creates the groups they add to local groups of the machines, in `OU=Permissions,OU=Groups`:
+It also imports and links the GPOs of `scenarios/$SCENARIO/ansible/gpos` (`gpos` in `group_vars/<domain>_domain.yaml`; made in GPMC, saved with `Backup-GPO`, one `manifest.xml` for all), and creates the groups they add to local groups of the machines, in `OU=Permissions,OU=Groups`:
 
 | Group | Members | GPO | Local group |
 |---|---|---|---|
@@ -290,7 +293,7 @@ It also imports and links the GPOs of `scenarios/$SCENARIO/gpos` (`gpos` in `gro
 The groups exist before the join, so the GPO finds them at the first boot. On a machine already joined, a membership change of the GPO itself applies at the next `gpupdate` or reboot.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/ad_objects.yaml
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/ad_objects.yaml
 ```
 
 ### join domain
@@ -298,7 +301,7 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scen
 Joins each Windows host of `domain_members` to its domain (`inventory/groups.yaml`).
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/domain_join.yaml
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/domain_join.yaml
 ```
 
 ### workstation
@@ -308,7 +311,7 @@ Allows Remote Desktop for the domain users, and does the first logon of the acco
 Then, for each entry of `winrm_sessions` (`target`, `user`, `password` in `group_vars/workstations.yaml`): allows the CredSSP delegation to the target, and creates a scheduled task `winrmConnection_<target>` (SYSTEM, at boot, started at once) that keeps a CredSSP session open to it as the user (role `winrm_connection`). The password of the user then sits in the LSASS of the target, and in clear text in `C:\ProgramData\Lab\winrmConnection_<target>.ps1` on the workstation. The target needs CredSSP on its WinRM service (`mssql` step) and the user in `RM_<TARGET>` (`ad objects` step); until then the task retries every 30 seconds.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/workstations.yaml
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/workstations.yaml
 ```
 
 ### management station (optional)
@@ -316,7 +319,7 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scen
 Installs the AD administration tools (RSAT: AD users and computers, AD PowerShell module, GPMC, DNS) on the hosts of the `management` role. They come from Windows Update: run it before closing the internet. The station must have joined the domain.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/management_stations.yaml
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/management_stations.yaml
 ```
 
 ### mssql
@@ -328,10 +331,10 @@ Installs SQL Server 2022 (skipped if the service exists), then, from `group_vars
 
 Also disables Defender and enables CredSSP on the WinRM service, for the sessions of the workstations (see `workstation`).
 
-Details: `scenarios/$SCENARIO/playbooks/roles/mssql/README.md`. Run it before `dbeaver` and `webapp`.
+Details: `scenarios/$SCENARIO/ansible/playbooks/roles/mssql/README.md`. Run it before `dbeaver` and `webapp`.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/mssql.yaml
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/mssql.yaml
 ```
 
 ### mssql backup
@@ -339,7 +342,7 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scen
 Creates a dummy service `AirocorpSqlBackup` on the SQL Servers (role `windows_service`: it starts and does nothing), and lets the gMSA `sql_svc$` control it (ACE added to the service SDDL). Needs the `ad objects` and `mssql` steps.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/mssql_backup.yaml
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/mssql_backup.yaml
 ```
 
 ### dbeaver
@@ -347,7 +350,7 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scen
 Installs DBeaver on the workstations with a saved connection to the SQL Server of their lab, as the SQL login `mssql_impersonate_login` created by the `mssql` step (`group_vars/mssql_servers.yaml`, SQL authentication). The connection is written in the profile of `dbeaver_profile_user` (`group_vars/workstations.yaml`), created by the `workstation` step. Run it before closing the internet.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/dbeaver.yaml
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/dbeaver.yaml
 ```
 
 ### webapp
@@ -357,10 +360,10 @@ Deploys the Airocorp Laravel application behind Apache, in HTTPS. `db_engine` in
 - `mariadb`: local MariaDB, created by this step
 - `mssql`: the SQL Server of the lab, created by the `mssql` step, which must run first. This step installs the ODBC driver 18 and builds the `sqlsrv` / `pdo_sqlsrv` PHP extensions with PIE: it needs the internet
 
-The `.env` is written from the inventory (`db_name`, `db_user`, `db_password`). Details: `scenarios/$SCENARIO/playbooks/roles/web_airocorp/README.md`.
+The `.env` is written from the inventory (`db_name`, `db_user`, `db_password`). Details: `scenarios/$SCENARIO/ansible/playbooks/roles/web_airocorp/README.md`.
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/webapp.yaml
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/webapp.yaml
 ```
 
 ### Flags
@@ -379,20 +382,20 @@ gitignored and written with mode 600.
 Generate the key, Proxmox:
 
 ```bash
-terraform -chdir=Terraform/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab flags --output scenarios/$SCENARIO/flags.json
+terraform -chdir=scenarios/$SCENARIO/terraform/providers/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab flags --output scenarios/$SCENARIO/ansible/flags.json
 ```
 
 VMware:
 
 ```bash
-terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab flags --output scenarios/$SCENARIO/flags.json
+terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi output -json lab | uv run --project ../cyberlab cyberlab flags --output scenarios/$SCENARIO/ansible/flags.json
 ```
 
 Then write the flags on the machines. This playbook reaches them through the admin VPN, so it comes
 after the [vyos](#vyos) and [Admin VPN](#admin-vpn) steps:
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/flags.yaml
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/flags.yaml
 ```
 
 ### Close the internet
@@ -400,7 +403,7 @@ ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scen
 Once everything is deployed, take the machines out of `LAB_INSTALLERS`:
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory ansible/playbooks/lab_network.yaml -e "@../Wireguard/$SCENARIO/server/vars.json" -e vyos_firewall_internet=false
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/common/ansible/playbooks/lab_network.yaml -e "@../Wireguard/$SCENARIO/server/vars.json" -e vyos_firewall_internet=false
 ```
 
 Running `lab_network.yaml` without this option puts them back.
@@ -412,27 +415,46 @@ in the time of a boot, instead of replaying Terraform and Ansible. This is the l
 deployment, after `site.yaml` and after closing the internet: a snapshot taken earlier would send you
 back to machines that still have to be configured.
 
-Power the lab off first, from the hypervisor UI or with `vim-cmd vmsvc/power.shutdown <vmid>`: a
-snapshot of a running VM taken without its RAM is only crash consistent, and SQL Server and the DC
-then recover at the next boot. The command refuses to do it unless you pass `--memory`, which keeps
-the RAM of every VM on the datastore, or `--allow-running`.
+Power the lab off first, from the hypervisor UI, or with `vim-cmd vmsvc/power.shutdown <vmid>` on
+the ESXi and `qm shutdown <vmid>` on the Proxmox: a snapshot of a running VM taken without its RAM is
+only crash consistent, and SQL Server and the DC then recover at the next boot. The command refuses
+to do it unless you pass `--memory`, which keeps the RAM of every VM on the datastore, or
+`--allow-running`.
+
+On the ESXi:
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab snapshots create --name base --secrets /tmp/vars.json; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi output -json lab | uv run --project ../cyberlab cyberlab snapshots create --name base --secrets /tmp/vars.json; rm -f /tmp/vars.json
 ```
 
 Reset the whole lab, or one group, or the machine of one student:
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab snapshots revert --name base --secrets /tmp/vars.json; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi output -json lab | uv run --project ../cyberlab cyberlab snapshots revert --name base --secrets /tmp/vars.json; rm -f /tmp/vars.json
 ```
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/esxi/03-vms output -json lab | uv run --project ../cyberlab cyberlab snapshots revert --name base --group beta --only wks01 --secrets /tmp/vars.json; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi output -json lab | uv run --project ../cyberlab cyberlab snapshots revert --name base --group beta --only wks01 --secrets /tmp/vars.json; rm -f /tmp/vars.json
 ```
 
-`list` shows what each VM holds, `delete` removes the snapshot. `--provider proxmox` reads the
-Proxmox API instead of the ESXi, and takes the VM ids from the names of the lab.
+`list` shows what each VM holds, `delete` removes the snapshot.
+
+On Proxmox, two things change: the facts come from the `proxmox/02-vms` root, and `--provider
+proxmox` is needed because the provider defaults to `esxi`. The VM ids are taken from the names of
+the lab, on the node of `proxmox.node_name`, through the API at `proxmox.api_url` (which must include
+`/api2/json`, unlike `proxmox.url` that Terraform uses) with the token of `proxmox.token_id` /
+`proxmox.token`. That token needs `VM.Audit`, `VM.Snapshot` and `VM.Snapshot.Rollback` on `/vms` if
+it was created with privilege separation. `TF_WORKSPACE` plays no part here: it only names the ESXi.
+
+```bash
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab snapshots create --provider proxmox --name base --secrets /tmp/vars.json; rm -f /tmp/vars.json
+```
+
+```bash
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab snapshots revert --provider proxmox --name base --secrets /tmp/vars.json; rm -f /tmp/vars.json
+```
+
+`--group`, `--only` and `--include-border` behave the same on both hypervisors.
 
 A revert leaves out the **border**, because it would lose the WireGuard peers added since the
 snapshot. Pass `--include-border` to revert it too, and then run [VPN profiles](#vpn-profiles) and
@@ -450,26 +472,26 @@ Recreate specific VMs. The address takes the key `<group>/<machine>` on the modu
 On ESXi:
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/esxi/03-vms apply -var-file=/tmp/vars.json -replace='module.vm["alpha/sql01"].terraform_data.vm' -replace='module.vm["alpha/wks01"].terraform_data.vm'; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi apply -var-file=/tmp/vars.json -replace='module.vm["alpha/sql01"].terraform_data.vm' -replace='module.vm["alpha/wks01"].terraform_data.vm'; rm -f /tmp/vars.json
 ```
 
 On Proxmox (`module.linux` or `module.windows`):
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/proxmox/02-vms apply -var-file=/tmp/vars.json -replace='module.linux["alpha/dmz01"].proxmox_virtual_environment_vm.linux_vm' -replace='module.windows["alpha/sql01"].proxmox_virtual_environment_vm.windows_vm'; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/proxmox/02-vms apply -var-file=/tmp/vars.json -replace='module.linux["alpha/dmz01"].proxmox_virtual_environment_vm.linux_vm' -replace='module.windows["alpha/sql01"].proxmox_virtual_environment_vm.windows_vm'; rm -f /tmp/vars.json
 ```
 
 List the addresses:
 
 ```bash
-terraform -chdir=Terraform/proxmox/02-vms state list
+terraform -chdir=scenarios/$SCENARIO/terraform/providers/proxmox/02-vms state list
 ```
 
 Redeploy the lab of one group. `-replace` takes no wildcard, so the list is built from the state:
 
 ```bash
-mapfile -t replace < <(terraform -chdir=Terraform/esxi/03-vms state list | grep '\["beta/' | sed 's/^/-replace=/')
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=Terraform/esxi/03-vms apply -parallelism=4 -var-file=/tmp/vars.json "${replace[@]}"; rm -f /tmp/vars.json
+mapfile -t replace < <(terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi state list | grep '\["beta/' | sed 's/^/-replace=/')
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi apply -parallelism=4 -var-file=/tmp/vars.json "${replace[@]}"; rm -f /tmp/vars.json
 ```
 
 Then Ansible, limited to that group. Every machine of a group is in `group_<group>`, its router
@@ -477,18 +499,18 @@ included, and the border is added so that the `vyos` step keeps its VIF and its 
 configuration of the border is additive, so it does not disturb the other groups:
 
 ```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory -i scenarios/$SCENARIO/inventory scenarios/$SCENARIO/playbooks/site.yaml -e "@../Wireguard/$SCENARIO/server/vars.json" --limit 'group_beta:lab_border'
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/site.yaml -e "@../Wireguard/$SCENARIO/server/vars.json" --limit 'group_beta:lab_border'
 ```
 
 Adding a group needs no `-replace`: a plain `apply` creates its VMs, and the border is left alone
-(see [Terraform/Lab.md](Terraform/Lab.md)).
+(see [scenarios/common/Terraform/Lab.md](scenarios/common/Terraform/Lab.md)).
 
 The MAC of each NIC, to request a DHCP reservation or to find a VM on the host. Both stacks pin
 every NIC to the MAC computed by the topology module, so these are the ones the VMs really use, and
 they are known before the VMs exist:
 
 ```bash
-terraform -chdir=Terraform/esxi/03-vms output -json lab | jq -r '.vms[] | "\(.name)\t\(.nics[0].mac)"'
+terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi output -json lab | jq -r '.vms[] | "\(.name)\t\(.nics[0].mac)"'
 ```
 
 The WireGuard profiles of a group, to hand out again after a redeploy:
