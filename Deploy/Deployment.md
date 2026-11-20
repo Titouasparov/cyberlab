@@ -263,9 +263,34 @@ To stop it:
 sudo wg-quick down lab-admin
 ```
 
+### Flags answer key
+
+Two flags per machine, different in every group: one on the public desktop (Windows) or in the home
+of the admin user (Linux), readable by any user of the machine, and one on the desktop of the
+Administrator or in `/root`, which takes administrator or root rights. The value is
+`md5(<seed>:<group>:<host>:<level>)`, so a flag says which machine was compromised and at which
+privilege level. The seed is the timestamp of the first run, kept in the file: running the command
+again keeps the flags already handed out, gives its own to a machine added since, and drops the ones
+of the machines that are gone. `--rotate` regenerates everything, for the next session of the TP.
+
+`flags.json` is both what the `flags` playbook reads and the answer key of the teacher: it is
+gitignored and written with mode 600.
+
+Generate the key, Proxmox:
+
+```bash
+terraform -chdir=scenarios/$SCENARIO/terraform/providers/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab flags --output scenarios/$SCENARIO/ansible/flags.json
+```
+
+VMware:
+
+```bash
+terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi output -json lab | uv run --project ../cyberlab cyberlab flags --output scenarios/$SCENARIO/ansible/flags.json
+```
+
 ### Everything at once
 
-`site.yaml` runs the steps below in order, from `vyos` to `flags`. Generate the answer key first (see [Flags](#flags)): the last playbook reads it.
+`site.yaml` runs the steps below in order, from `vyos` to `flags`. The [answer key](#flags-answer-key) above must already exist: the last playbook reads it.
 
 ```bash
 ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/site.yaml -e "@../Wireguard/$SCENARIO/server/vars.json"
@@ -368,31 +393,9 @@ ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenario
 
 ### Flags
 
-Two flags per machine, different in every group: one on the public desktop (Windows) or in the home
-of the admin user (Linux), readable by any user of the machine, and one on the desktop of the
-Administrator or in `/root`, which takes administrator or root rights. The value is
-`md5(<seed>:<group>:<host>:<level>)`, so a flag says which machine was compromised and at which
-privilege level. The seed is the timestamp of the first run, kept in the file: running the command
-again keeps the flags already handed out, gives its own to a machine added since, and drops the ones
-of the machines that are gone. `--rotate` regenerates everything, for the next session of the TP.
-
-`flags.json` is both what the `flags` playbook reads and the answer key of the teacher: it is
-gitignored and written with mode 600.
-
-Generate the key, Proxmox:
-
-```bash
-terraform -chdir=scenarios/$SCENARIO/terraform/providers/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab flags --output scenarios/$SCENARIO/ansible/flags.json
-```
-
-VMware:
-
-```bash
-terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi output -json lab | uv run --project ../cyberlab cyberlab flags --output scenarios/$SCENARIO/ansible/flags.json
-```
-
-Then write the flags on the machines. This playbook reaches them through the admin VPN, so it comes
-after the [vyos](#vyos) and [Admin VPN](#admin-vpn) steps:
+Writes on each machine the flags of [the answer key](#flags-answer-key), which must exist before this
+playbook runs. It reaches the machines through the admin VPN, so it comes after the [vyos](#vyos) and
+[Admin VPN](#admin-vpn) steps:
 
 ```bash
 ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/flags.yaml

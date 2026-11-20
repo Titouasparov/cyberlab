@@ -18,6 +18,8 @@ web_pie_version: "1.5.5"
 web_sqlsrv_version: "5.13.3"
 
 # for the privesc
-web_backup_dir: /var/www/html/airocorp/backup
+web_backup_dir: /var/backups
 web_backup_path: "{{ web_backup_dir }}/{{ app_name }}.tar.gz"
 web_backup_log: /var/log/{{ app_name }}-backup.log
+web_backup_user: "{{ flags_user_linux_owner }}"
+web_backup_sudo_binary: /usr/bin/vim

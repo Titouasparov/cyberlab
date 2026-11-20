@@ -1,3 +1,4 @@
 {
-  "alpha": { "id": 1, "students": 4 }
+  "alpha": { "id": 1, "students": 4 },
+  "hackers": {"id":2, "students": 5}
 }

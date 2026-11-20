@@ -1,12 +1,20 @@
 #SPDX-License-Identifier: MIT-0
 ---
-- name: Write the user flag in the home of {{ ansible_user }}
+- name: Write the user flag in {{ flags_user_linux_path | dirname }}
   ansible.builtin.copy:
     content: "{{ flags_host.flags.user }}\n"
     dest: "{{ flags_user_linux_path }}"
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0644"
+    owner: "{{ flags_user_linux_owner }}"
+    group: "{{ flags_user_linux_group }}"
+    mode: "{{ flags_user_linux_mode }}"
+  become: true
+
+- name: Remove the user flag of {{ inventory_hostname }} where it is no longer expected
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ flags_user_linux_stale_paths }}"
+  when: item != flags_user_linux_path
   become: true
 
 - name: Write the root flag in /root

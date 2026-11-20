@@ -127,6 +127,7 @@ resource "terraform_data" "vm" {
 
   provisioner "remote-exec" {
     when   = destroy
+    on_failure = continue
     inline = [nonsensitive(self.input.destroy)]
   }
 }

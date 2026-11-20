@@ -32,36 +32,36 @@
       "group": "alpha",
       "os": "windows"
     },
-    "beta-dc01": {
+    "hackers-dc01": {
       "flags": {
-        "root": "1b7aaad767c6dd15b5ed35808b57385a",
-        "user": "68e44114cc96b88744f43409bb98eb74"
+        "root": "93284fc73142e979bc0e9c0da9dd53f2",
+        "user": "e4452b69bd81c64f2383dd8fb7cc51ce"
       },
-      "group": "beta",
+      "group": "hackers",
       "os": "windows"
     },
-    "beta-dmz01": {
+    "hackers-dmz01": {
       "flags": {
-        "root": "541fcfc9d4983334df503ebefed59787",
-        "user": "2c550490fb103d37cca1365dd694fcec"
+        "root": "d98921f60c4af8e2f2f4badc71f7e1ad",
+        "user": "a1aa758cc6bb4b0acfdcd68af9027e0f"
       },
-      "group": "beta",
+      "group": "hackers",
       "os": "linux"
     },
-    "beta-sql01": {
+    "hackers-sql01": {
       "flags": {
-        "root": "54cb217ddccac881025ef8c4f329d104",
-        "user": "63bb4d5a2b99ccbfd3b28a48bcd321e0"
+        "root": "7cabd99f255f27df124fad0bfd0fb13d",
+        "user": "7d4354a171aadbb57875a9c73db08a8f"
       },
-      "group": "beta",
+      "group": "hackers",
       "os": "windows"
     },
-    "beta-wks01": {
+    "hackers-wks01": {
       "flags": {
-        "root": "3cdc78041b57c9b43865efd7ca38f9c5",
-        "user": "abd89fa7fca314f470cc76b977e95250"
+        "root": "6fd505ab91533fab0f7040d2ca79940a",
+        "user": "ecb8ce4a760d9c352b2cd4cd893c7124"
       },
-      "group": "beta",
+      "group": "hackers",
       "os": "windows"
     }
   },

@@ -1,0 +1,53 @@
+- name: 23a. Create the account the backup cron runs as
+  ansible.builtin.user:
+    name: "{{ web_backup_user }}"
+    shell: /bin/bash
+    create_home: true
+
+- name: 23b. vim, for the intended sudo privesc of {{ web_backup_user }}
+  ansible.builtin.apt:
+    name: vim
+    state: present
+
+- name: 23c. {{ web_backup_user }} may run {{ web_backup_sudo_binary }} as root without a password
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ web_backup_user }}"
+    content: "{{ web_backup_user }} ALL=(root) NOPASSWD: {{ web_backup_sudo_binary }}\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "visudo -cf %s"
+
+- name: 23d. The backup log must be writable by {{ web_backup_user }}, /var/log is root only
+  ansible.builtin.file:
+    path: "{{ web_backup_log }}"
+    state: touch
+    owner: "{{ web_backup_user }}"
+    group: "{{ web_backup_user }}"
+    mode: "0644"
+
+- name: 24. Create the backup directory
+  ansible.builtin.file:
+    path: "{{ web_backup_dir }}"
+    state: directory
+    owner: root
+    group: "{{ web_backup_user }}"
+    mode: '0777'
+
+- name: 25. Create the backup script file
+  ansible.builtin.copy:
+    dest: "{{ web_backup_dir }}/backup.sh"
+    owner: root
+    group: "{{ web_backup_user }}"
+    mode: '0777'
+    content: |
+      #!/bin/bash
+      /usr/bin/tar --warning=no-file-changed -czf {{ web_backup_path }} -C {{ web_root | dirname }} {{ web_root | basename }} >> {{ web_backup_log }} 2>&1
+
+- name: 26. Back up the application every minute
+  ansible.builtin.cron:
+    name: "{{ app_name }} backup"
+    cron_file: "{{ app_name }}-backup"
+    user: "{{ web_backup_user }}"
+    minute: "*"
+    job: "{{ web_backup_dir }}/backup.sh"

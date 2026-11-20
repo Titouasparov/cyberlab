@@ -49,6 +49,7 @@
       "id": 10,
       "os": "linux",
       "template": "ubuntu",
+      "admin_password": "2CAJ_q7mOvMmyRCv7==1qjBb",
       "interfaces": [
         {
           "subnet": "dmz",
@@ -65,6 +66,7 @@
       "id": 11,
       "os": "windows",
       "template": "winserver2022",
+      "admin_password": "5dJB-HEzn7FCtbck2Ph-lX*T",
       "memory": 4096,
       "interfaces": [
         {
@@ -78,6 +80,7 @@
       "id": 12,
       "os": "windows",
       "template": "winserver2022-mssql",
+      "admin_password": "L0PwskV5W_JoT1RShEOBuV1j",
       "memory": 4096,
       "interfaces": [
         {
@@ -91,6 +94,7 @@
       "id": 13,
       "os": "windows",
       "template": "winEnterprise",
+      "admin_password": "h5SmF2N2gC1_u3R@86A7XYGi",
       "memory": 2048,
       "interfaces": [
         {

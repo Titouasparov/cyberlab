@@ -2,3 +2,15 @@ db_name: airocorp
 db_user: app_airocorp
 db_password: "Air0cxrp!2026"
 db_engine: mssql
+
+# Was a default of the web_airocorp role only, which puts it out of scope for every other role.
+# Here it is the one source of truth: an inventory group var wins over a role default, so
+# web_airocorp keeps the same value and the flags role can read it too
+web_root: /var/www/html/airocorp
+
+# First step on this machine: code execution as the web process. The flag sits in web_root and
+# NOT under web_root/public, the DocumentRoot of the vhost, where a plain GET would hand it over
+flags_user_linux_path: "/home/{{ flags_user_linux_owner }}/flag.txt"
+flags_user_linux_owner: matthew
+flags_user_linux_group: matthew
+flags_user_linux_mode: "0640"
