@@ -85,7 +85,15 @@ def run(args):
         print("Error: the facts are outdated, run terraform apply first", file=sys.stderr)
         sys.exit(1)
     groups = vpn["groups"]
-    base_dir = Path(args.output_dir)
+    # One directory per lab instance: two hypervisors run two labs that share the scenario, so a
+    # flat layout would overwrite the server keys and the profiles of the other one. Refusing facts
+    # without the instance keeps that from happening silently
+    instance = facts.get("instance")
+    if not instance:
+        print("Error: no lab instance in the facts, run terraform apply first", file=sys.stderr)
+        sys.exit(1)
+
+    base_dir = Path(args.output_dir) / instance
     server_dir = base_dir / "server"
     peers_dir = base_dir / "peers"
     server_dir.mkdir(parents=True, exist_ok=True)

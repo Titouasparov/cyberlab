@@ -72,4 +72,4 @@ downloaded_additional_iso_path_1/
 *.tfstate
 *.tfstate.*
 # Flags of the students, and the answer key of the teacher
-Deploy/scenarios/*/flags.json
+Deploy/scenarios/*/ansible/flags*.json

@@ -17,10 +17,11 @@ def setup_parser(parser):
         help="Output of `terraform output -json lab` (default: stdin)",
     )
     parser.add_argument(
-        "--output",
-        dest="output",
+        "--output-dir",
+        dest="output_dir",
         required=True,
-        help="JSON file holding the flags: read by the flags role, and the answer key of the teacher",
+        help="Directory holding flags_<instance>.json: read by the flags role, and the answer key "
+        "of the teacher. The name comes from the facts, so it always matches the lab deployed",
     )
     parser.add_argument(
         "--seed",
@@ -50,12 +51,28 @@ def run(args):
     raw_facts = sys.stdin.read() if args.facts == "-" else Path(args.facts).read_text()
     facts = json.loads(raw_facts)
     vms = facts.get("vms")
+    instance = facts.get("instance")
 
-    if not vms:
+    if not vms or not instance:
         print("Error: the facts are outdated, run terraform apply first", file=sys.stderr)
         sys.exit(1)
 
-    output = Path(args.output)
+    output_dir = Path(args.output_dir)
+
+    # argparse resolves --output to --output-dir by prefix, so an older command line would make a
+    # directory out of the file name it passed, and the role would find nothing
+    if output_dir.suffix == ".json":
+        print(
+            f"Error: --output-dir takes a directory, got {output_dir}: the file name comes from the facts",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    # The file is named after the lab the facts come from, which is also how the flags role finds
+    # it: nothing has to repeat the instance, so no command can write to the wrong answer key.
+    # Two deployments of a scenario share their hostnames, so nothing downstream would complain
+    output = output_dir / f"flags_{instance}.json"
+
     previous = {}
     seed = args.seed
 
