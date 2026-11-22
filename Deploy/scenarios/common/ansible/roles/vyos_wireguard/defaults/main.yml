@@ -1,5 +1,5 @@
 #SPDX-License-Identifier: MIT-0
 ---
 # defaults file for vyos_wireguard
+# The only input of this role is wireguard_wg_interfaces, supplied by the playbook
 wireguard_port: 51820
-wireguard_config_dir: "{{ playbook_dir }}/../../../../../Wireguard"

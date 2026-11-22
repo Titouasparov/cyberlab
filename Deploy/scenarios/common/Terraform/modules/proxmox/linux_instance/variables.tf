@@ -85,13 +85,13 @@ variable "ssh_keys" {
 }
 
 variable "user_data_path" {
-  description = "Relative path to a user-data file, .tftpl accepted"
+  description = "Path to a user-data file, .tftpl accepted, as the caller resolves it (path.module)"
   type        = string
   default     = null
 }
 
 variable "network_data_path" {
-  description = "Relative path to a network-data file, .tftpl accepted"
+  description = "Path to a network-data file, .tftpl accepted, as the caller resolves it (path.module)"
   type        = string
   default     = null
 }

@@ -27,10 +27,26 @@ Chaque interface d'une machine (`interfaces`) a trois modes :
 
 Le subnet doit avoir une plage `dhcp` pour les deux derniers modes, et un `host` doit rester hors de cette plage.
 
+## Machines identiques
+
+Le `count` d'une machine la déploie plusieurs fois dans chaque groupe : `"web": { "count": 3, "id": 10, "host": 10 }` donne `web01`, `web02` et `web03`. Les instances prennent les `id` et les `host` statiques qui suivent celui de la première, donc une machine en `count` N réserve les ids `id` à `id + N - 1` et les hôtes `host` à `host + N - 1` : la machine suivante doit commencer après eux, et Terraform refuse deux ids identiques après expansion. Sans `count`, la machine garde le nom de son entrée dans `lab.json`.
+
+Les N instances partagent le même `role`, donc le même groupe Ansible : rien à déclarer dans `lab_roles.json`.
+
+## Groupes par hyperviseur
+
+Un groupe peut porter un `workspaces` dans `groups.json` : la liste des workspaces Terraform — un par hyperviseur ESXi — où il est déployé. Sans l'attribut, le groupe est déployé partout, ce qui reste le défaut.
+
+Sur Proxmox il n'y a pas de workspace : le root garde le seul état `default`. Un groupe restreint aux workspaces ESXi n'y est donc **pas** déployé. Pour l'avoir sur les deux hyperviseurs, ajouter `"default"` à sa liste — ou retirer l'attribut, qui le déploie partout.
+
+L'`id` ne bouge pas : laisser un groupe hors d'un workspace y laisse sa plage d'adresses inoccupée au lieu de renuméroter les autres. Les profils VPN générés par `cyberlab lab-vpn` suivent le workspace courant, donc il faut une génération par hyperviseur.
+
+Côté Proxmox il n'existe qu'un workspace, `default` : un groupe restreint à `esxi1` n'y sera pas déployé, il faut écrire `["esxi1", "default"]` pour les deux. Un workspace où aucun groupe n'est déployé est refusé au plan, ce qui attrape un nom de workspace mal orthographié.
+
 ## Qui fait quoi
 
 - **Terraform** crée les réseaux et les VM, avec une config VyOS minimale pour qu'Ansible puisse se connecter : hostname, IP de la première interface, route par défaut et SSH par clé. Il expose ensuite les faits (`terraform output -json lab`).
-- **Le plugin d'inventaire** (`scenarios/common/ansible/inventory_plugins/airocorp.py`, via `inventory/tf_inventory.yaml`) relit ces faits à chaque exécution d'Ansible et construit l'inventaire en mémoire : groupes des machines, variables des VyOS, identifiants des machines et proxy SSH des routeurs.
+- **Le plugin d'inventaire** (`scenarios/common/ansible/inventory_plugins/lab.py`, via `ansible/inventory/tf_inventory.yaml`) relit ces faits à chaque exécution d'Ansible et construit l'inventaire en mémoire : groupes des machines, variables des VyOS, identifiants des machines et proxy SSH des routeurs.
 - **Ansible** configure le reste : sous-interfaces et routes de la bordure, NAT, interfaces et DHCP des routeurs, WireGuard et pare-feu.
 
 | Élément | Règle | Exemple (groupe 2, subnet 20) |
@@ -41,10 +57,13 @@ Le subnet doit avoir une plage `dhcp` pour les deux derniers modes, et un `host`
 | Transit | `10.<G*10>.0.0/24`, routeur `.1`, bordure `.254` | `10.20.0.0/24` |
 | VLAN | `G*100 + S` | `220` |
 | VPN élève | `172.16.<G>.<n>/32` | `172.16.2.3/32` |
-| ID de VM | `10000 + G*100 + machine` | `10210` |
+| ID de VM | `10000 + G*100 + machine` (+ l'index de l'instance, avec `count`) | `10210` |
 | Passerelle sans `subrouter` | `.1`, portée par la bordure | `10.20.20.1` |
+| MAC | `00:50:56:xx:xx:xx`, hachée depuis `<workspace>/<nom de VM>/<index de NIC>` | `00:50:56:12:ab:cd` |
 
 Limites : 24 groupes, 9 subnets par lab, ids de subnet et de machine jusqu'à 99.
+
+Le workspace entre dans le calcul des MAC parce que deux hyperviseurs partagent le WAN : sans lui, leurs bordures — toutes deux nommées `border` — prendraient la même MAC. Renommer un workspace change donc les MAC et recrée ses VM.
 
 Seule la bordure est sur le trunk. Les routeurs de lab ont une carte réseau par subnet : un routeur compromis ne doit pas pouvoir atteindre les VLAN des autres groupes.
 
@@ -76,19 +95,13 @@ Les commandes suivantes se lancent depuis `Deploy/`. Chacune déchiffre les secr
 
 1. Construire les OVA avec Packer (`Deploy/packer`).
 
-2. Créer le vSwitch et les port groups :
-
-```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi apply -var-file=/tmp/vars.json; rm /tmp/vars.json
-```
-
-3. Importer les OVA une seule fois :
+2. Importer les OVA une seule fois. Cette racine n'utilise que `VM Network`, elle ne dépend pas du vSwitch du lab :
 
 ```bash
 sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/common/Terraform/providers/esxi/templates apply -var-file=/tmp/vars.json; rm /tmp/vars.json
 ```
 
-4. Cloner toutes les VM. Les disques sont copiés sur l'ESXi avec `vmkfstools`, sans passer par ta machine. `-parallelism` limite les copies simultanées :
+3. Créer le vSwitch, les port groups et cloner toutes les VM : sur ESXi, les réseaux et les VM partagent une seule racine. Les disques sont copiés sur l'ESXi avec `vmkfstools`, sans passer par ta machine. `-parallelism` limite les copies simultanées :
 
 ```bash
 sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi apply -parallelism=4 -var-file=/tmp/vars.json; rm /tmp/vars.json

@@ -22,18 +22,3 @@ variable "templates" {
   description = "Template key used in lab.json => name of the VM imported on the ESXi"
   type        = map(string)
 }
-
-variable "lab_vswitch" {
-  type    = string
-  default = "vSwitchLab"
-}
-
-variable "trunk_portgroup" {
-  type    = string
-  default = "lab-trunk"
-}
-
-variable "wan_network" {
-  type    = string
-  default = "VM Network"
-}

@@ -3,6 +3,8 @@ variable "groups" {
   type = map(object({
     id       = number
     students = number
+    # Workspaces where the group is deployed, one per hypervisor. Absent = every workspace
+    workspaces = optional(list(string))
   }))
 
   validation {
@@ -25,6 +27,21 @@ variable "groups" {
   validation {
     condition     = alltrue([for group in var.groups : group.students >= 1 && group.students <= 5])
     error_message = "A group must have between 1 and 5 students."
+  }
+
+  # An empty list would deploy the group nowhere, in silence
+  validation {
+    condition     = alltrue([for group in var.groups : group.workspaces == null || length(group.workspaces) > 0])
+    error_message = "A group workspaces list must name at least one workspace; remove the attribute to deploy the group everywhere."
+  }
+
+  # Catches a misspelled workspace name, which would otherwise plan an empty lab
+  validation {
+    condition = length([
+      for group in var.groups : group
+      if group.workspaces == null || contains(group.workspaces, terraform.workspace)
+    ]) > 0
+    error_message = "No group is deployed in this workspace: check the workspaces of groups.json against the workspace names of the root."
   }
 }
 
@@ -84,6 +101,9 @@ variable "lab" {
       os       = string
       template = string
       role     = optional(string)
+      # Number of identical instances of this machine in each group. With count > 1 the instances
+      # are named <name>01 .. <name>NN and take the ids and the static hosts that follow the first one
+      count = optional(number, 1)
       # Replace default_admin_user / default_admin_password of the lab on this machine, in every group
       admin_user     = optional(string)
       admin_password = optional(string)
@@ -99,6 +119,21 @@ variable "lab" {
       only_for_groups = optional(list(string))
     }))
   })
+
+  validation {
+    condition     = alltrue([for machine in var.lab.machines : machine.count >= 1 && floor(machine.count) == machine.count])
+    error_message = "A machine count must be a positive integer."
+  }
+
+  # A machine with count = N reserves the ids id .. id + N - 1: the next machine must start after them
+  validation {
+    condition = (
+      length(distinct(flatten([for machine in var.lab.machines : [for index in range(machine.count) : machine.id + index]])))
+      == (length(var.lab.machines) == 0 ? 0 : sum([for machine in var.lab.machines : machine.count]))
+    )
+    error_message = "Machine ids must be unique once count is expanded: a machine with count = N reserves the ids id .. id + N - 1."
+  }
+
 
   # The subnets must stay addressable: lab prefix + group bits + subnet bits, and room for the hosts
   validation {

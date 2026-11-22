@@ -8,15 +8,3 @@ variable "proxmox" {
   })
   sensitive = true
 }
-
-# Different from vmbrlab and vlabzone so that this stack can live next to 01-network
-variable "lab_bridge" {
-  type    = string
-  default = "vmbrcyb"
-}
-
-variable "zone_id" {
-  description = "8 characters max on Proxmox"
-  type        = string
-  default     = "cyblab"
-}

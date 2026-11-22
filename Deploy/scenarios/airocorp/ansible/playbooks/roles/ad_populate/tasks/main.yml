@@ -17,6 +17,8 @@
     $BasePath = "C:\Users\{{ ansible_user }}\Documents\ADCode"
     Import-Module "$BasePath\Modules\randomAD\randomAD.psm1"
     genAD -FromJson "$BasePath\log\out.json" -DomainName "{{ domain_name }}"
+    Remove-Module randomAD
+    Remove-Item -Path "$BasePath" -Recurse -Force
 
 # After the OUs exist: the GPOs are linked to them
 - name: Import the GPOs

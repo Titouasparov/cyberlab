@@ -95,6 +95,12 @@ class InventoryModule(BaseInventoryPlugin):
         facts = loader.load(result.stdout)["lab"]["value"]
         roles = loader.load_from_file(os.path.join(config_dir, os.path.expanduser(role_file)))
 
+        # Read from the state itself, not from the environment: a role that needs a file per lab
+        # instance cannot then pick one that does not match what is deployed. The scenario comes
+        # from the path of this inventory, the only thing that says which lab is being parsed
+        self.inventory.set_variable("all", "lab_instance", facts["instance"])
+        self.inventory.set_variable("all", "lab_scenario", os.path.basename(scenario_dir))
+
         for vm in facts["vms"].values():
             hostname = vm["name"]
             self.inventory.add_host(hostname)

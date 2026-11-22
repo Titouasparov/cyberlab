@@ -1,0 +1,7 @@
+---
+- name: Open firewall for ICMP requests
+  hosts: windows_hosts
+  tasks:
+    - name: Enable the ICMP v4 IN rule
+      community.windows.win_firewall_rule:
+        name: FPS-ICMP4-ERQ-In

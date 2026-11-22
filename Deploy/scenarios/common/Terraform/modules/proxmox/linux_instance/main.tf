@@ -31,7 +31,7 @@ resource "proxmox_virtual_environment_file" "user_data" {
   node_name    = var.node_name
 
   source_raw {
-    data      = templatefile("${path.root}/${var.user_data_path}", local.template_vars)
+    data      = templatefile(var.user_data_path, local.template_vars)
     file_name = "user-data-${var.vm_name}.yaml"
   }
 }
@@ -44,7 +44,7 @@ resource "proxmox_virtual_environment_file" "network_data" {
   node_name    = var.node_name
 
   source_raw {
-    data      = templatefile("${path.root}/${var.network_data_path}", local.template_vars)
+    data      = templatefile(var.network_data_path, local.template_vars)
     file_name = "network-data-${var.vm_name}.yaml"
   }
 }

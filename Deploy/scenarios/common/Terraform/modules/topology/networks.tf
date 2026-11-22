@@ -1,7 +1,7 @@
 locals {
   # transit (id 0, only with a group router) + the subnets of the lab deployed in this group
   group_subnets = {
-    for group_name, group in var.groups : group_name => merge(
+    for group_name, group in local.active_groups : group_name => merge(
       var.lab.subrouter ? { transit = { id = 0, dhcp = null, management = false } } : {},
       {
         for subnet_name, subnet in var.lab.subnets : subnet_name => {
@@ -15,7 +15,7 @@ locals {
 
   # Key: <group>/<subnet>
   networks = merge([
-    for group_name, group in var.groups : {
+    for group_name, group in local.active_groups : {
       for subnet_name, subnet in local.group_subnets[group_name] : "${group_name}/${subnet_name}" => {
         group     = group_name
         subnet    = subnet_name

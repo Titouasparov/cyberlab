@@ -16,4 +16,5 @@ desktop and strips the inheritance: a folder created under `C:\Users` would othe
 ACE for `BUILTIN\Users` and the privileged flag would be readable by any user.
 
 Variables: see `defaults/main.yml`. The host must be in `windows_hosts` or `linux_hosts` (groups of
-the inventory), and `flags_file` defaults to `scenarios/<scenario>/flags.json`.
+the inventory), and `flags_file` defaults to `scenarios/<scenario>/ansible/flags_<instance>.json`,
+the instance coming from `lab_instance`, set by the inventory plugin: one answer key per lab.

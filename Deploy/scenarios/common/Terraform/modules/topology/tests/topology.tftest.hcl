@@ -68,6 +68,10 @@ run "expands_addressing" {
     condition     = output.facts.border.wan_subnet == "192.168.1.0/24"
     error_message = "The WAN subnet must be the network of border.wan_address"
   }
+  assert {
+    condition     = output.facts.instance == terraform.workspace
+    error_message = "The facts must name the lab instance they come from"
+  }
 }
 
 # A router on the trunk could reach the VLANs of the other groups
@@ -337,20 +341,20 @@ run "dhcp_interfaces" {
   assert {
     condition = output.vms["alpha/srv"].nics[0].mac == format(
       "00:50:56:%02x:%s:%s",
-      parseint(substr(sha256("alpha-srv/0"), 0, 2), 16) % 64,
-      substr(sha256("alpha-srv/0"), 2, 2),
-      substr(sha256("alpha-srv/0"), 4, 2),
+      parseint(substr(sha256("${terraform.workspace}/alpha-srv/0"), 0, 2), 16) % 64,
+      substr(sha256("${terraform.workspace}/alpha-srv/0"), 2, 2),
+      substr(sha256("${terraform.workspace}/alpha-srv/0"), 4, 2),
     )
-    error_message = "The MAC is derived from <vm name>/<nic index>"
+    error_message = "The MAC is derived from <workspace>/<vm name>/<nic index>"
   }
   assert {
     condition = (
       output.vms["alpha/wks"].nics[0].mac != output.vms["alpha/wks"].nics[1].mac &&
       output.vms["alpha/router"].nics[1].mac == format(
         "00:50:56:%02x:%s:%s",
-        parseint(substr(sha256("alpha-router/1"), 0, 2), 16) % 64,
-        substr(sha256("alpha-router/1"), 2, 2),
-        substr(sha256("alpha-router/1"), 4, 2),
+        parseint(substr(sha256("${terraform.workspace}/alpha-router/1"), 0, 2), 16) % 64,
+        substr(sha256("${terraform.workspace}/alpha-router/1"), 2, 2),
+        substr(sha256("${terraform.workspace}/alpha-router/1"), 4, 2),
       ) &&
       length(distinct([for nic in output.vms["border"].nics : nic.mac])) == 2
     )
@@ -684,4 +688,59 @@ run "rejects_too_many_vpn_admins_for_the_peer_split" {
     }
   }
   expect_failures = [var.lab]
+}
+
+# terraform test runs in the "default" workspace: bravo is left out, alpha is kept
+run "a_group_is_restricted_to_its_workspaces" {
+  command = apply
+
+  variables {
+    groups = {
+      alpha = { id = 1, students = 2, workspaces = ["default"] }
+      bravo = { id = 2, students = 3, workspaces = ["esxi1"] }
+    }
+  }
+
+  assert {
+    condition     = keys(output.networks) == ["alpha/dmz", "alpha/intra", "alpha/transit"]
+    error_message = "Only the networks of the groups of this workspace must be planned"
+  }
+  assert {
+    condition     = length(output.vms) == 3
+    error_message = "Expected the border, the router and the machine of alpha alone"
+  }
+  # the id drives the addressing, so leaving a group out must not renumber the others
+  assert {
+    condition     = output.networks["alpha/dmz"].cidr == "10.10.20.0/24"
+    error_message = "A group left out of the workspace must not shift the ranges of the others"
+  }
+  assert {
+    condition     = keys(output.facts.vpn.groups) == ["alpha"]
+    error_message = "The VPN profiles must follow the groups of the workspace"
+  }
+}
+
+run "rejects_an_empty_workspaces_list" {
+  command = plan
+
+  variables {
+    groups = {
+      alpha = { id = 1, students = 2, workspaces = [] }
+    }
+  }
+
+  expect_failures = [var.groups]
+}
+
+run "rejects_a_workspace_that_deploys_no_group" {
+  command = plan
+
+  variables {
+    groups = {
+      alpha = { id = 1, students = 2, workspaces = ["esxi1"] }
+      bravo = { id = 2, students = 3, workspaces = ["esxi2"] }
+    }
+  }
+
+  expect_failures = [var.groups]
 }

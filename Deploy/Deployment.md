@@ -23,7 +23,7 @@ export SCENARIO=airocorp AIROCORP_PROVIDER=proxmox TF_WORKSPACE=esxi1
 
 Common:
 
-- `scenarios/$SCENARIO/lab.json`: `border.wan_address`, `wan_gateway`, `admin_user`, `admin_password` and `ssh_public_keys`. A machine can set its own `admin_password`, in every group. A subnet can have a `dhcp` range, and each interface of a machine is static (`host`), on DHCP with a reservation (`host` + `dhcp`) or on a pure DHCP lease (`dhcp`): see [scenarios/common/Terraform/Lab.md](scenarios/common/Terraform/Lab.md)
+- `scenarios/$SCENARIO/lab.json`: `border.wan_address`, `wan_gateway`, `admin_user`, `admin_password` and `ssh_public_keys`. A machine can set its own `admin_password`, in every group. A subnet can have a `dhcp` range, and each interface of a machine is static (`host`), on DHCP with a reservation (`host` + `dhcp`) or on a pure DHCP lease (`dhcp`). A machine with a `count` is deployed several times per group: see [scenarios/common/Terraform/Lab.md](scenarios/common/Terraform/Lab.md)
 - The WAN NIC of the border always has the MAC `00:50:56:01:57:f6`. It is derived from `sha256("border/0")`, so it does not depend on the scenario nor on the hypervisor: ask for a DHCP reservation on it to get a stable `border.wan_address` on a network you do not control
 - `scenarios/$SCENARIO/ansible/lab_roles.json`: the Ansible groups of each `role` of `lab.json`
 - `scenarios/$SCENARIO/groups.json`: the groups and their number of students (5 at most)
@@ -60,11 +60,15 @@ sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir
 
 Creates `vSwitchLab`, which has no uplink, and its port groups. Only the border connects it to the outside.
 
-On ESXi the networks and the VMs share one root, so this command also does step 3. Applying it now and again after the templates is fine: the second run only adds the VMs.
+On ESXi the networks and the VMs share one root, and a plain `apply` here would also clone the VMs
+from templates that step 2 has not imported yet. Either go straight to step 2 and let step 3 create
+both at once, or create the networks alone:
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi apply -var-file=/tmp/vars.json; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi apply -target=module.lab.module.network -var-file=/tmp/vars.json; rm -f /tmp/vars.json
 ```
+
+The templates root only needs `VM Network`, so importing them before the lab networks exist is fine.
 
 ## 2 - Templates
 
@@ -178,7 +182,7 @@ Same steps on both hypervisors.
 
 ### Ansible inventory
 
-Nothing to generate: the `airocorp` inventory plugin (`scenarios/common/ansible/inventory_plugins/airocorp.py`, enabled by `scenarios/$SCENARIO/ansible/inventory/tf_inventory.yaml`) runs `terraform output -json` in `scenarios/$SCENARIO/terraform/providers/<provider>` each time Ansible starts (in its `*-vms` root when the provider has several, as on Proxmox). A new `apply` is seen by the next playbook.
+Nothing to generate: the `lab` inventory plugin (`scenarios/common/ansible/inventory_plugins/lab.py`, enabled by `scenarios/$SCENARIO/ansible/inventory/tf_inventory.yaml`) runs `terraform output -json` in `scenarios/$SCENARIO/terraform/providers/<provider>` each time Ansible starts (in its `*-vms` root when the provider has several, as on Proxmox). A new `apply` is seen by the next playbook.
 
 The provider comes from `AIROCORP_PROVIDER`, or from `provider:` in `tf_inventory.yaml`, which wins over the variable. With the wrong provider, Ansible targets the machines of the other hypervisor: on Proxmox, the border is on `border_wan_address` and not on `border.wan_address` of `lab.json`.
 
@@ -208,7 +212,7 @@ The variables written by hand are in YAML: `scenarios/common/ansible/inventory/g
 
 ### VPN profiles
 
-One profile per student, in `../Wireguard/$SCENARIO/peers/<group>/`, and one per administrator in `../Wireguard/$SCENARIO/peers/admin/`. Set the number of administrators with `vpn_admins` in `lab.json`, then run this command and the `vyos` step. Each person keeps their own profile: WireGuard only attaches a key to one machine at a time. Running it again keeps the existing keys, adds new students and revokes those removed from `groups.json`. The endpoint written in the profiles is the WAN address of the border, read from the Terraform output.
+One profile per student, in `../Wireguard/$SCENARIO/<instance>/peers/<group>/`, and one per administrator in `../Wireguard/$SCENARIO/<instance>/peers/admin/`. The instance is named by the facts, not by the command line, so two hypervisors never overwrite each other's server keys and profiles; the `vyos` step reads the matching `server/vars.json` by itself, from the same state the inventory was built from. Set the number of administrators with `vpn_admins` in `lab.json`, then run this command and the `vyos` step. Each person keeps their own profile: WireGuard only attaches a key to one machine at a time. Running it again keeps the existing keys, adds new students and revokes those removed from `groups.json`. The endpoint written in the profiles is the WAN address of the border, read from the Terraform output.
 
 Proxmox:
 
@@ -229,7 +233,7 @@ Configures the border (one VIF per group on the trunk, routes, NAT, WireGuard), 
 Each VyOS first pins `eth<n>` to the MAC of its NIC `n` (`hw-id`, MACs fixed by Terraform), then reboots if a name changed: otherwise the address of a subnet could land on another subnet.
 
 ```bash
-ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/common/ansible/playbooks/lab_network.yaml -e "@../Wireguard/$SCENARIO/server/vars.json"
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/common/ansible/playbooks/lab_network.yaml
 ```
 
 | From | To | Result |
@@ -250,7 +254,7 @@ ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenario
 The next playbooks reach the machines through it. Keep it up while they run. The profile goes to `/etc/wireguard` because AppArmor can prevent `wg-quick` from reading the home folder on Ubuntu:
 
 ```bash
-sudo install -m 600 ../Wireguard/$SCENARIO/peers/admin/admin01.conf /etc/wireguard/lab-admin.conf
+sudo install -m 600 ../Wireguard/$SCENARIO/$TF_WORKSPACE/peers/admin/admin01.conf /etc/wireguard/lab-admin.conf
 ```
 
 ```bash
@@ -273,19 +277,29 @@ privilege level. The seed is the timestamp of the first run, kept in the file: r
 again keeps the flags already handed out, gives its own to a machine added since, and drops the ones
 of the machines that are gone. `--rotate` regenerates everything, for the next session of the TP.
 
-`flags.json` is both what the `flags` playbook reads and the answer key of the teacher: it is
-gitignored and written with mode 600.
+`flags_<instance>.json` is both what the `flags` playbook reads and the answer key of the teacher:
+it is written with mode 600 and must never be committed (see the pattern in `.gitignore`).
+
+One file per lab instance: two hypervisors hold two distinct labs whose hostnames come from the
+same scenario, so a single file would write the flags of one onto the other without failing. A file
+that does not exist yet gets a seed of its own, so generating each one separately is what keeps
+their flags apart: never copy one to the other.
+
+The instance is the Terraform workspace of the state the facts come from, `default` on Proxmox.
+Neither command names it: `cyberlab flags` takes `--output-dir` and builds the file name from the
+facts, and the `flags` playbook reads `lab_instance`, set by the inventory plugin from that same
+state. So nothing has to repeat it, and no run can write to the answer key of the other lab.
 
 Generate the key, Proxmox:
 
 ```bash
-terraform -chdir=scenarios/$SCENARIO/terraform/providers/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab flags --output scenarios/$SCENARIO/ansible/flags.json
+terraform -chdir=scenarios/$SCENARIO/terraform/providers/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab flags --output-dir scenarios/$SCENARIO/ansible
 ```
 
 VMware:
 
 ```bash
-terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi output -json lab | uv run --project ../cyberlab cyberlab flags --output scenarios/$SCENARIO/ansible/flags.json
+terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi output -json lab | uv run --project ../cyberlab cyberlab flags --output-dir scenarios/$SCENARIO/ansible
 ```
 
 ### Everything at once
@@ -293,7 +307,7 @@ terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi output -json lab |
 `site.yaml` runs the steps below in order, from `vyos` to `flags`. The [answer key](#flags-answer-key) above must already exist: the last playbook reads it.
 
 ```bash
-ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/site.yaml -e "@../Wireguard/$SCENARIO/server/vars.json"
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/site.yaml
 ```
 
 ### dc
@@ -406,7 +420,7 @@ ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenario
 Once everything is deployed, take the machines out of `LAB_INSTALLERS`:
 
 ```bash
-ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/common/ansible/playbooks/lab_network.yaml -e "@../Wireguard/$SCENARIO/server/vars.json" -e vyos_firewall_internet=false
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/common/ansible/playbooks/lab_network.yaml -e vyos_firewall_internet=false
 ```
 
 Running `lab_network.yaml` without this option puts them back.
@@ -502,7 +516,7 @@ included, and the border is added so that the `vyos` step keeps its VIF and its 
 configuration of the border is additive, so it does not disturb the other groups:
 
 ```bash
-ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/site.yaml -e "@../Wireguard/$SCENARIO/server/vars.json" --limit 'group_beta:lab_border'
+ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/site.yaml --limit 'group_beta:lab_border'
 ```
 
 Adding a group needs no `-replace`: a plain `apply` creates its VMs, and the border is left alone
@@ -519,7 +533,7 @@ terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi output -json lab |
 The WireGuard profiles of a group, to hand out again after a redeploy:
 
 ```bash
-ls ../Wireguard/$SCENARIO/peers/beta/
+ls ../Wireguard/$SCENARIO/$TF_WORKSPACE/peers/beta/
 ```
 
 ## Troubleshooting

@@ -2,12 +2,23 @@
 # The border comes first: the routers are only reachable through its transit VIFs
 - name: "Lab border"
   hosts: lab_border
+  vars:
+    # Layout of the repository, not the role's business: `cyberlab lab-vpn` writes the server keys
+    # and the peer profiles under <Wireguard>/<scenario>/<instance>, one directory per lab instance
+    wireguard_config_dir: "{{ playbook_dir }}/../../../../../Wireguard"
+
   pre_tasks:
     - name: Check that the generated variables are loaded
       ansible.builtin.assert:
         that: vyos_firewall_vpn_admin_subnet is defined
         fail_msg: "No generated variables for {{ inventory_hostname }}: -i must point to scenarios/<name>/inventory, where tf_inventory.yaml runs the inventory plugin"
         quiet: true
+
+    # lab_scenario and lab_instance come from the inventory plugin, which reads them from the state
+    # itself: the file loaded always matches the lab the inventory was built from
+    - name: Load the generated WireGuard variables of this lab
+      ansible.builtin.include_vars:
+        file: "{{ wireguard_config_dir }}/{{ lab_scenario }}/{{ lab_instance }}/server/vars.json"
 
   roles:
     - role: vyos_base

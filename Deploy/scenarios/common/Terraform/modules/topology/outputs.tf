@@ -14,6 +14,10 @@ output "facts" {
     admin_user = var.lab.default_admin_user
     networks   = local.networks
     dns        = var.lab.dns
+    # Identity of this lab instance: what tells apart two deployments of the same scenario, whose
+    # hostnames are therefore the same. Terraform supplies it with its workspace, and nothing
+    # downstream depends on that: moving to separate states would only change this line
+    instance = terraform.workspace
     # Border: what it NATs to the WAN (the plugin used to hardcode it)
     firewall = { nat_sources = [local.addressing.lab_range] }
     border = {

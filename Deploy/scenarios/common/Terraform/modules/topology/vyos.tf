@@ -53,7 +53,7 @@ locals {
 
   # subrouter = false: the border is the gateway of every group, no router to create
   routers = var.lab.subrouter ? {
-    for group_name, group in var.groups : "${group_name}/router" => {
+    for group_name, group in local.active_groups : "${group_name}/router" => {
       group = group_name
       name  = "${group_name}-router"
       # The routers all sit on the transit network with the border: they keep a distinct name

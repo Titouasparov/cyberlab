@@ -1,13 +1,28 @@
 locals {
+  # One entry per instance of each machine, identical in every group: a machine with count = N
+  # yields <name>01 .. <name>NN, each with its own id and its own static hosts. count = 1 (the
+  # default) keeps the name of the lab.json entry, so a machine without count is untouched
+  machine_instances = merge([
+    for machine_name, machine in var.lab.machines : {
+      for index in range(machine.count) :
+      (machine.count == 1 ? machine_name : format("%s%02d", machine_name, index + 1)) => merge(machine, {
+        id = machine.id + index
+        interfaces = [
+          for nic in machine.interfaces : merge(nic, { host = nic.host == null ? null : nic.host + index })
+        ]
+      })
+    }
+  ]...)
+
   # Key: <group>/<machine>. A machine is only deployed in the groups of its only_for_groups
   machines = merge([
-    for group_name, group in var.groups : {
-      for machine_name, machine in var.lab.machines : "${group_name}/${machine_name}" => {
+    for group_name, group in local.active_groups : {
+      for machine_name, machine in local.machine_instances : "${group_name}/${machine_name}" => {
         group = group_name
-        name  = "${group_name}-${machine_name}"
+        name  = "${group_name}-${machine_name}" # will be the ansible hostname
         # Unique on the hypervisor, while the guest keeps the short name the students see: each
         # group has its own VLANs and its own AD domain, so dc01 may exist once per group
-        hostname       = machine_name
+        hostname       = machine_name # will be the machine hostname
         kind           = "machine"
         os             = machine.os
         role           = machine.role
@@ -39,17 +54,19 @@ locals {
       role           = try(tostring(vm.role), null)
       admin_password = try(tostring(vm.admin_password), null)
       commands       = tolist(vm.commands)
-      # Fixed MAC of each NIC, derived from <vm name>/<nic index>, within the range VMware allows for
-      # static addresses (00:50:56:00-3f:xx:xx). Both stacks pin it on every NIC: netplan finds the Linux
-      # NICs by MAC, VyOS pins each ethN name to it (hw-id), the DHCP server reserves the addresses on it,
-      # and a MAC is known before the VM exists, so it can be reserved upstream
+      # Fixed MAC of each NIC, derived from <workspace>/<vm name>/<nic index>, within the range VMware
+      # allows for static addresses (00:50:56:00-3f:xx:xx). Both stacks pin it on every NIC: netplan finds
+      # the Linux NICs by MAC, VyOS pins each ethN name to it (hw-id), the DHCP server reserves the
+      # addresses on it, and a MAC is known before the VM exists, so it can be reserved upstream.
+      # The workspace is part of the seed because two hypervisors share the WAN: without it their borders,
+      # both named "border", would take the same MAC. Renaming a workspace recreates its VMs
       nics = tolist([
         for index, nic in vm.nics : merge(nic, {
           mac = format(
             "00:50:56:%02x:%s:%s",
-            parseint(substr(sha256("${vm.name}/${index}"), 0, 2), 16) % 64,
-            substr(sha256("${vm.name}/${index}"), 2, 2),
-            substr(sha256("${vm.name}/${index}"), 4, 2),
+            parseint(substr(sha256("${terraform.workspace}/${vm.name}/${index}"), 0, 2), 16) % 64,
+            substr(sha256("${terraform.workspace}/${vm.name}/${index}"), 2, 2),
+            substr(sha256("${terraform.workspace}/${vm.name}/${index}"), 4, 2),
           )
         })
       ])

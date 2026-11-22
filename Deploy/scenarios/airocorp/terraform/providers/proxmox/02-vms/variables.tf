@@ -18,24 +18,3 @@ variable "border_wan_address" {
   type        = string
   default     = null
 }
-
-variable "wan_bridge" {
-  description = "Existing bridge, for the border WAN"
-  type        = string
-  default     = "vmbr0"
-}
-
-variable "lab_bridge" {
-  type    = string
-  default = "vmbrcyb"
-}
-
-variable "snippets_datastore" {
-  type    = string
-  default = "local"
-}
-
-variable "cloud_init_datastore" {
-  type    = string
-  default = "local-lvm"
-}
