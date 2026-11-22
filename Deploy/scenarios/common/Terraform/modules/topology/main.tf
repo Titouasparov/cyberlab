@@ -1,9 +1,9 @@
 # No provider here: expands lab.json x groups.json into flat maps used by the proxmox and esxi stacks
 #
-# group id G, subnet id S :
+# The address plan comes from lab.addressing. With its defaults, for group id G and subnet id S:
 #   group range      10.<G*10>.0.0/16
 #   subnet           10.<G*10>.<S>.0/24, gateway .1 (group router)
-#   transit (S = 0)  10.<G*10>.0.0/24, router .1, border .254 (only with lab.subrouter)
+#   transit (S = 0)  10.<G*10>.0.0/24, router .1, border on the last usable host (only with lab.subrouter)
 #   VLAN             G*100 + S
 #   vm id            10000 + G*100 + machine id
 #   VPN students     172.16.<G>.<n>/32
@@ -17,11 +17,12 @@
 #   machines.tf  lab machines, and the final list of VMs
 
 locals {
-  addressing = {
-    # every group network is carved out of it; the border NATs it to the WAN
-    lab_range = "10.0.0.0/8"
-    vpn_range = "172.16.0.0/16"
-  }
+  # The scenario owns its address plan: lab.addressing, with the defaults of variables.tf
+  addressing = var.lab.addressing
 
-  group_ranges = { for group_name, group in var.groups : group_name => cidrsubnet(local.addressing.lab_range, 8, group.id * 10) }
+  group_ranges = {
+    for group_name, group in var.groups : group_name => cidrsubnet(
+      local.addressing.lab_range, local.addressing.group_newbits, group.id * local.addressing.group_stride
+    )
+  }
 }

@@ -1,8 +1,10 @@
 ---
-- name: Read the current peers
+# The whole interface, not only its peers: address and allowed-ips are multi-value nodes, so the
+# template needs the values already in place to delete the stale ones
+- name: Read the current configuration of the interface
   vyos.vyos.vyos_command:
     commands:
-      - show configuration commands | match "interfaces wireguard {{ item.interface }} peer "
+      - show configuration commands | match "interfaces wireguard {{ item.interface }} "
   loop: "{{ wireguard_wg_interfaces | flatten(levels=1) }}"
   loop_control:
     label: "{{ item.interface }}"

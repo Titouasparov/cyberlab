@@ -58,6 +58,14 @@ def write_private(path, content):
     path.write_text(content)
 
 
+def read_private_key(path):
+    """Reuses the key of an existing profile: a keypair does not depend on the addresses."""
+    if not path.exists():
+        return None
+    match = re.search(r"(?m)^PrivateKey = (.+)$", path.read_text())
+    return match.group(1).strip() if match else None
+
+
 def run(args):
     """Generates one profile per student. Existing keys are kept, removed students are revoked."""
     raw_facts = sys.stdin.read() if args.facts == "-" else Path(args.facts).read_text()
@@ -87,13 +95,11 @@ def run(args):
 
     vars_path = server_dir / "vars.json"
     server_priv = None
-    existing_peers = {}
     if vars_path.exists():
         interfaces = json.loads(vars_path.read_text()).get("wireguard_wg_interfaces", [])
         for iface in interfaces:
             if iface.get("interface") == args.interface:
                 server_priv = iface.get("private_key")
-                existing_peers = {peer["id"]: peer for peer in iface.get("peer", [])}
 
     if server_priv:
         server_pub = get_public_key_from_private(server_priv)
@@ -124,21 +130,16 @@ def run(args):
         group_dir = peers_dir / directory
         group_dir.mkdir(exist_ok=True)
         conf_path = group_dir / f"{peer_id}.conf"
-        existing = existing_peers.get(peer_id)
 
-        # A profile can only be kept if its private key is still available
-        if existing and existing["allowed_ip"] == address and conf_path.exists():
-            peers.append(existing)
-            # The border address can change between two deployments
-            conf = conf_path.read_text()
-            write_private(
-                conf_path,
-                re.sub(r"(?m)^Endpoint = .*$", f"Endpoint = {args.endpoint}:{endpoint_port}", conf),
-            )
-            continue
-        
-        client_priv, client_pub = generate_wireguard_keypair()
-        created += 1
+        # The profile is always rewritten so that every address follows the facts. The keypair is
+        # kept when it is still there: a renumbering never forces a student to reimport
+        client_priv = read_private_key(conf_path)
+        if client_priv:
+            client_pub = get_public_key_from_private(client_priv)
+        else:
+            client_priv, client_pub = generate_wireguard_keypair()
+            created += 1
+
         peers.append(
             {
                 "id": peer_id,

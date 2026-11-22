@@ -55,6 +55,19 @@ run "expands_addressing" {
     condition     = output.facts.vms["bravo/web"].role == "web" && output.facts.vms["border"].role == null
     error_message = "Wrong role in the facts"
   }
+  # with a subrouter the border is only on the transits, at .254
+  assert {
+    condition     = keys(output.facts.border.trunk) == ["alpha/transit", "bravo/transit"]
+    error_message = "With a subrouter the border trunk must carry only the transits"
+  }
+  assert {
+    condition     = output.facts.border.trunk["bravo/transit"] == "10.20.0.254/24"
+    error_message = "The border must hold .254 of each transit"
+  }
+  assert {
+    condition     = output.facts.border.wan_subnet == "192.168.1.0/24"
+    error_message = "The WAN subnet must be the network of border.wan_address"
+  }
 }
 
 # A router on the trunk could reach the VLANs of the other groups
@@ -416,7 +429,7 @@ run "a_lab_without_a_subrouter_is_routed_by_the_border" {
     error_message = "Without a subrouter there is no router VM"
   }
   assert {
-    condition     = output.networks["bravo/dmz"].border_ip == "10.20.20.1" && output.networks["bravo/dmz"].router_ip == "10.20.20.1"
+    condition     = output.networks["bravo/dmz"].router_ip == "10.20.20.1" && output.facts.border.trunk["bravo/dmz"] == "10.20.20.1/24"
     error_message = "The border must hold .1 of the subnet of each group"
   }
   assert {
@@ -462,6 +475,211 @@ run "rejects_router_rules_without_a_subrouter" {
       ssh_public_keys        = []
       router                 = { students_can_reach = ["dmz"] }
       subnets                = { dmz = { id = 20 } }
+      machines               = {}
+    }
+  }
+  expect_failures = [var.lab]
+}
+
+# The address plan belongs to the scenario, not to the module: a lab can pack 16 groups of 16
+# subnets into a /16 by dropping the readable stride of the defaults
+run "the_scenario_owns_its_address_plan" {
+  command = apply
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      addressing = {
+        lab_range      = "10.128.0.0/16"
+        group_newbits  = 4
+        subnet_newbits = 4
+        group_stride   = 1
+      }
+      subnets = {
+        dmz = { id = 2 }
+      }
+      machines = {
+        web = {
+          id         = 10
+          os         = "linux"
+          template   = "ubuntu"
+          interfaces = [{ subnet = "dmz", host = 10 }]
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = output.networks["alpha/dmz"].cidr == "10.128.18.0/24" && output.networks["alpha/dmz"].router_ip == "10.128.18.1"
+    error_message = "A custom address plan must drive the subnets"
+  }
+  assert {
+    condition     = output.networks["alpha/transit"].cidr == "10.128.16.0/24"
+    error_message = "A custom address plan must drive the transits"
+  }
+  assert {
+    condition     = output.facts.border.trunk["alpha/transit"] == "10.128.16.254/24"
+    error_message = "The border must hold the last usable host of the transit, whatever its size"
+  }
+  assert {
+    condition     = output.vms["alpha/web"].nics[0].address == "10.128.18.10/24"
+    error_message = "A machine must be addressed inside the custom plan"
+  }
+}
+
+# lab prefix + group bits + subnet bits must leave room for the hosts
+run "rejects_an_address_plan_that_does_not_fit" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      addressing             = { lab_range = "10.128.0.0/24" }
+      subnets                = { dmz = { id = 1 } }
+      machines               = {}
+    }
+  }
+  expect_failures = [var.lab]
+}
+
+# A subnet id must fit in the bits reserved for it
+run "rejects_a_subnet_id_outside_the_address_plan" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      addressing             = { subnet_newbits = 4 }
+      subnets                = { dmz = { id = 20 } }
+      machines               = {}
+    }
+  }
+  expect_failures = [var.lab]
+}
+
+# A DHCP range is a set of offsets from the network address: it must fit in the subnet the
+# address plan gives, which a /24 used to guarantee
+run "rejects_a_dhcp_range_outside_a_small_subnet" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      addressing             = { lab_range = "10.128.0.0/16", group_newbits = 4, subnet_newbits = 5, group_stride = 1 }
+      subnets                = { dmz = { id = 1, dhcp = { start = 100, stop = 200 } } }
+      machines               = {}
+    }
+  }
+  expect_failures = [var.lab]
+}
+
+# Same bound for a static host
+run "rejects_a_machine_host_outside_a_small_subnet" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      addressing             = { lab_range = "10.128.0.0/16", group_newbits = 4, subnet_newbits = 5, group_stride = 1 }
+      subnets                = { dmz = { id = 1 } }
+      machines = {
+        web = { id = 10, os = "linux", template = "ubuntu", interfaces = [{ subnet = "dmz", host = 200 }] }
+      }
+    }
+  }
+  expect_failures = [var.lab]
+}
+
+# The VPN splits vpn_range twice by 8 bits
+run "rejects_a_vpn_range_that_does_not_fit" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      addressing             = { vpn_range = "172.16.0.0/24" }
+      subnets                = { dmz = { id = 1 } }
+      machines               = {}
+    }
+  }
+  expect_failures = [var.lab]
+}
+
+# The VPN split belongs to the scenario too: a tighter plan packs the peers into a /20
+run "the_scenario_owns_its_vpn_split" {
+  command = apply
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      addressing             = { vpn_range = "172.16.0.0/20", vpn_group_newbits = 4, vpn_peer_newbits = 4 }
+      subnets                = { dmz = { id = 1 } }
+      machines               = {}
+    }
+  }
+
+  assert {
+    condition     = output.facts.vpn.admin_subnet == "172.16.0.0/24"
+    error_message = "Wrong admin subnet for a custom VPN split"
+  }
+  assert {
+    condition     = output.facts.vpn.admin_addresses == ["172.16.0.32/28"]
+    error_message = "Wrong admin address for a custom VPN split"
+  }
+  assert {
+    condition     = output.facts.vpn.groups["bravo"].subnet == "172.16.2.0/24"
+    error_message = "Wrong group subnet for a custom VPN split"
+  }
+  assert {
+    condition     = output.facts.vpn.groups["bravo"].addresses == ["172.16.2.16/28", "172.16.2.32/28", "172.16.2.48/28"]
+    error_message = "Wrong student addresses for a custom VPN split"
+  }
+}
+
+# A group id must fit in the bits reserved for it inside vpn_range
+run "rejects_a_group_id_outside_the_vpn_split" {
+  command = plan
+  variables {
+    groups = { alpha = { id = 20, students = 1 } }
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      addressing             = { vpn_group_newbits = 4 }
+      subnets                = { dmz = { id = 1 } }
+      machines               = {}
+    }
+  }
+  expect_failures = [var.lab]
+}
+
+# vpn_admins must fit in the peer space, the server excluded
+run "rejects_too_many_vpn_admins_for_the_peer_split" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      ssh_public_keys        = []
+      addressing             = { vpn_peer_newbits = 2 }
+      vpn_admins             = 3
+      subnets                = { dmz = { id = 1 } }
       machines               = {}
     }
   }

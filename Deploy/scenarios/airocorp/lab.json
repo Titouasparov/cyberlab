@@ -7,6 +7,13 @@
   "default_admin_user": "admin",
   "default_admin_password": "CyberLab-2026!",
   
+  "addressing": {
+    "lab_range": "10.128.0.0/16",
+    "group_newbits": 4,
+    "subnet_newbits": 4,
+    "group_stride": 1
+  },
+
   "vpn_admins": 1,
   "dns": [
     "1.1.1.1"
@@ -30,14 +37,14 @@
   },
   "subnets": {
     "dmz": {
-      "id": 20,
+      "id": 1,
       "dhcp": {
         "start": 100,
         "stop": 200
       }
     },
     "intra": {
-      "id": 30,
+      "id": 2,
       "dhcp": {
         "start": 100,
         "stop": 200

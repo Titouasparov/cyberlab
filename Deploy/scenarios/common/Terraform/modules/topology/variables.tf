@@ -10,10 +10,11 @@ variable "groups" {
     error_message = "Group names must match ^[a-z][a-z0-9]{0,15}$ (they end up in VM and port group names)."
   }
 
-  # 10.<id * 10>.0.0/16 must stay a valid address
+  # the group range is cidrsubnet(lab_range, group_newbits, id * group_stride), checked against
+  # the address plan by var.lab: this variable cannot see var.lab without a validation cycle
   validation {
-    condition     = alltrue([for group in var.groups : group.id >= 1 && group.id <= 24 && floor(group.id) == group.id])
-    error_message = "Group ids must be integers between 1 and 24."
+    condition     = alltrue([for group in var.groups : group.id >= 1 && floor(group.id) == group.id])
+    error_message = "Group ids must be positive integers."
   }
 
   validation {
@@ -36,6 +37,20 @@ variable "lab" {
     vpn_admins = optional(number, 1)
     # false: no router per group, the border holds .1 of the subnet and serves its DHCP
     subrouter = optional(bool, true)
+    # Address plan. The defaults give 10.<group id * 10>.<subnet id>.0/24
+    addressing = optional(object({
+      lab_range = optional(string, "10.0.0.0/8")
+      vpn_range = optional(string, "172.16.0.0/16")
+      # bits taken from lab_range for the group, then from the group range for the subnet
+      group_newbits  = optional(number, 8)
+      subnet_newbits = optional(number, 8)
+      # bits taken from vpn_range for the group, then from the group subnet for each peer
+      vpn_group_newbits = optional(number, 8)
+      vpn_peer_newbits  = optional(number, 8)
+      # group range = cidrsubnet(lab_range, group_newbits, group.id * group_stride):
+      # a stride of 10 keeps the group id readable in the address
+      group_stride = optional(number, 10)
+    }), {})
     border = object({
       wan_address = string
       wan_gateway = string
@@ -85,6 +100,25 @@ variable "lab" {
     }))
   })
 
+  # The subnets must stay addressable: lab prefix + group bits + subnet bits, and room for the hosts
+  validation {
+    condition = (
+      tonumber(split("/", var.lab.addressing.lab_range)[1])
+      + var.lab.addressing.group_newbits + var.lab.addressing.subnet_newbits
+    ) <= 30
+    error_message = "addressing.lab_range is too small for group_newbits + subnet_newbits."
+  }
+
+  validation {
+    condition     = alltrue([for subnet in var.lab.subnets : subnet.id < pow(2, var.lab.addressing.subnet_newbits)])
+    error_message = "A subnet id must fit in addressing.subnet_newbits bits."
+  }
+
+  validation {
+    condition     = alltrue([for group in var.groups : group.id * var.lab.addressing.group_stride < pow(2, var.lab.addressing.group_newbits)])
+    error_message = "A group id, times addressing.group_stride, must fit in addressing.group_newbits bits."
+  }
+
   validation {
     condition = alltrue([
       for name in concat(var.lab.router.students_can_reach, flatten([for flow in var.lab.router.allowed_flows : [flow.from, flow.to]])) :
@@ -111,10 +145,33 @@ variable "lab" {
     error_message = "A management subnet needs subrouter = true: its flows are opened on the group router."
   }
 
-  # 172.16.0.1 is the server
+  # A VPN peer is a /32, so the whole range may be used
   validation {
-    condition     = var.lab.vpn_admins >= 1 && var.lab.vpn_admins <= 253 && floor(var.lab.vpn_admins) == var.lab.vpn_admins
-    error_message = "vpn_admins must be an integer between 1 and 253."
+    condition = (
+      tonumber(split("/", var.lab.addressing.vpn_range)[1])
+      + var.lab.addressing.vpn_group_newbits + var.lab.addressing.vpn_peer_newbits
+    ) <= 32
+    error_message = "addressing.vpn_range is too small for vpn_group_newbits + vpn_peer_newbits."
+  }
+
+  validation {
+    condition     = alltrue([for group in var.groups : group.id < pow(2, var.lab.addressing.vpn_group_newbits)])
+    error_message = "A group id must fit in addressing.vpn_group_newbits bits."
+  }
+
+  # the students take the peer indexes 1 to students
+  validation {
+    condition     = alltrue([for group in var.groups : group.students < pow(2, var.lab.addressing.vpn_peer_newbits)])
+    error_message = "The students of a group must fit in addressing.vpn_peer_newbits bits."
+  }
+
+  # 172.16.0.1 is the server, and the admins start at the peer index 2
+  validation {
+    condition = (
+      var.lab.vpn_admins >= 1 && floor(var.lab.vpn_admins) == var.lab.vpn_admins
+      && var.lab.vpn_admins <= pow(2, var.lab.addressing.vpn_peer_newbits) - 2
+    )
+    error_message = "vpn_admins must be a positive integer, the server excluded, that fits in addressing.vpn_peer_newbits bits."
   }
 
   # A VyOS router has one NIC for the transit network and one per subnet, and a VM is limited to 10 NICs
@@ -195,12 +252,17 @@ variable "lab" {
     error_message = "A machine interface needs a host, dhcp = true, or both."
   }
 
-  # .1 is the router
+  # .1 is the router, and the broadcast is excluded: the bound follows the size of the subnet
   validation {
     condition = alltrue(flatten([
-      for machine in var.lab.machines : [for nic in machine.interfaces : nic.host == null ? true : nic.host >= 2 && nic.host <= 254]
+      for machine in var.lab.machines : [for nic in machine.interfaces :
+        nic.host == null ? true : nic.host >= 2 && nic.host <= pow(2, 32 - (
+          tonumber(split("/", var.lab.addressing.lab_range)[1])
+          + var.lab.addressing.group_newbits + var.lab.addressing.subnet_newbits
+        )) - 2
+      ]
     ]))
-    error_message = "Machine interface hosts must be between 2 and 254."
+    error_message = "A machine interface host must be between 2 and the last usable host of its subnet (.1 is the router, the broadcast is excluded)."
   }
 
   validation {
@@ -235,12 +297,17 @@ variable "lab" {
     error_message = "A machine interface host is inside the dhcp range of its subnet."
   }
 
+  # A DHCP range is a set of offsets from the network address: it must fit in the subnet
   validation {
     condition = alltrue([
       for subnet in var.lab.subnets : subnet.dhcp == null ? true : (
-        subnet.dhcp.start >= 2 && subnet.dhcp.start <= subnet.dhcp.stop && subnet.dhcp.stop <= 254
+        subnet.dhcp.start >= 2 && subnet.dhcp.start <= subnet.dhcp.stop
+        && subnet.dhcp.stop <= pow(2, 32 - (
+          tonumber(split("/", var.lab.addressing.lab_range)[1])
+          + var.lab.addressing.group_newbits + var.lab.addressing.subnet_newbits
+        )) - 2
       )
     ])
-    error_message = "A DHCP range must stay within 2-254 with start <= stop."
+    error_message = "A DHCP range must start at 2 or more and stop at the last usable host of the subnet."
   }
 }

@@ -16,6 +16,11 @@ output "facts" {
     dns        = var.lab.dns
     # Border: what it NATs to the WAN (the plugin used to hardcode it)
     firewall = { nat_sources = [local.addressing.lab_range] }
+    border = {
+      wan_subnet = cidrsubnet(var.lab.border.wan_address, 0, 0)
+      # the address it carries on each VLAN it routes. Key: <group>/<subnet>
+      trunk = local.border_addresses
+    }
     # Router of each group: who reaches which subnet
     router = {
       students_can_reach = var.lab.router.students_can_reach

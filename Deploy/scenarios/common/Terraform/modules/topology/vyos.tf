@@ -67,7 +67,7 @@ locals {
       cpus           = var.lab.router.cpus
       memory         = var.lab.router.memory
       vm_id          = 10000 + group.id * 100 + 1
-      gateway        = local.networks["${group_name}/transit"].border_ip
+      gateway        = local.border_ips["${group_name}/transit"]
       # transit first so it is eth0, then the subnets in key order
       nics = concat(
         [{ network = "${group_name}/transit", address = local.router_addresses["${group_name}/transit"], dhcp = false }],
@@ -80,7 +80,7 @@ locals {
         [
           "set system host-name '${group_name}-router'",
           "set interfaces ethernet eth0 address '${local.router_addresses["${group_name}/transit"]}'",
-          "set protocols static route 0.0.0.0/0 next-hop '${local.networks["${group_name}/transit"].border_ip}'",
+          "set protocols static route 0.0.0.0/0 next-hop '${local.border_ips["${group_name}/transit"]}'",
           "set service ssh listen-address '${local.networks["${group_name}/transit"].router_ip}'",
         ],
         local.vyos_base_commands,

@@ -9,7 +9,7 @@ import ipaddress
 NAT_SOURCES = ["10.0.0.0/8"]
 
 DOCUMENTATION = r"""
-    name: airocorp
+    name: lab
     short_description: Builds the lab inventory from the Terraform outputs
     description:
       - Runs C(terraform output -json) in the Terraform root of the scenario and reads the C(lab) output.
@@ -19,9 +19,9 @@ DOCUMENTATION = r"""
       - The inventory source file must be named C(tf_inventory.yaml) or C(tf_inventory.yml).
     options:
       plugin:
-        description: Name of the plugin, must be C(airocorp).
+        description: Name of the plugin, must be C(lab).
         required: true
-        choices: ['airocorp']
+        choices: ['lab']
       provider:
         description:
           - Provider directory under C(<scenario>/terraform/providers) holding the root to read.
@@ -41,8 +41,8 @@ DOCUMENTATION = r"""
 """
 
 EXAMPLES = r"""
-# scenarios/airocorp/inventory/tf_inventory.yaml
-plugin: airocorp
+# scenarios/airocorp/ansible/inventory/tf_inventory.yaml
+plugin: lab
 provider: esxi
 role_file: ../lab_roles.json   # -> scenarios/airocorp/lab_roles.json
 """
@@ -50,7 +50,7 @@ role_file: ../lab_roles.json   # -> scenarios/airocorp/lab_roles.json
 
 class InventoryModule(BaseInventoryPlugin):
 
-    NAME = 'airocorp' 
+    NAME = 'lab'
 
     def verify_file(self, path):
         """Accept only inventory sources named tf_inventory.yaml / tf_inventory.yml."""
@@ -161,9 +161,10 @@ class InventoryModule(BaseInventoryPlugin):
         router: the border holds .1 of the subnet of every group on the trunk and serves their DHCP.
         """
         networks = sorted(facts["networks"].values(), key=lambda net: net["vlan"])
-        transits = [net for net in networks if net["subnet"] == "transit"]
-        # no transit network means no group router: the border is the gateway of every subnet
-        vifs = transits or networks
+        # Terraform says which networks the border carries: the transit of each group, or every
+        # subnet when there is no group router
+        vifs = [net for net in networks if f"{net['group']}/{net['subnet']}" in facts["border"]["trunk"]]
+        transits = [net for net in vifs if net["subnet"] == "transit"]
 
         border_nics = facts["vms"]["border"]["nics"]
         wan_address = border_nics[0]["address"]
@@ -172,7 +173,7 @@ class InventoryModule(BaseInventoryPlugin):
                 "eth0": {
                     "name": "wan",
                     "address": wan_address,
-                    "subnet": str(ipaddress.ip_interface(wan_address).network),
+                    "subnet": facts["border"]["wan_subnet"],
                     "mac": border_nics[0].get("mac"),
                 },
                 "eth1": {
@@ -214,14 +215,12 @@ class InventoryModule(BaseInventoryPlugin):
         vif = {
             "name": net["group"] if net["subnet"] == "transit" else f"{net['group']}-{net['subnet']}",
             "vlan_id": net["vlan"],
-            "address": f"{net['border_ip']}/{net['cidr'].split('/')[1]}",
+            "address": facts["border"]["trunk"][f"{net['group']}/{net['subnet']}"],
             "subnet": net["cidr"],
         }
         # the border is the gateway of this subnet, so it serves its DHCP
         if net["subnet"] != "transit" and net["dhcp"]:
             vif["dns"] = facts["dns"][0]
-            # Kea wants a subnet-id unique across the whole server, and the border serves every group,
-            # whose subnets share the same subnet id. The VLAN is unique per group x subnet
             vif["dhcp"] = self.dhcp_service(net, facts, subnet_id=net["vlan"])
         return vif
 
@@ -258,7 +257,7 @@ class InventoryModule(BaseInventoryPlugin):
                 "name": net["subnet"],
                 "address": nic["address"],
                 "subnet": net["cidr"],
-                # fixed by Terraform: vyos_base pins eth<index> to it (hw-id)
+                # fixed by Terraform
                 "mac": nic.get("mac"),
             }
             if net["dhcp"]:
