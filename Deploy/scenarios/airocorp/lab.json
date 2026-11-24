@@ -2,31 +2,16 @@
   "border": {
     "wan_address": "192.168.1.50/24",
     "wan_gateway": "192.168.1.254",
-    "memory": 2048
+    "memory": 2048,
+    "vpn": {
+      "admin_count": 2
+    }
   },
-  "default_admin_user": "admin",
-  "default_admin_password": "CyberLab-2026!",
-  
-  "addressing": {
-    "lab_range": "10.128.0.0/16",
-    "group_newbits": 4,
-    "subnet_newbits": 4,
-    "group_stride": 1
-  },
-
-  "vpn_admins": 1,
-  "dns": [
-    "1.1.1.1"
-  ],
-
-  "ssh_public_keys": [
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO7ZFuqgbK1Do/2VjvydxQao/oTVz2hSN9GWIvpemIET cle-ansible"
-  ],
-  
   "router": {
     "memory": 2048,
     "students_can_reach": [
-      "dmz","intra"
+      "dmz",
+      "intra"
     ],
     "allowed_flows": [
       {
@@ -35,6 +20,20 @@
       }
     ]
   },
+  "default_admin_user": "admin",
+  "default_admin_password": "CyberLab-2026!",
+  "addressing": {
+    "lab_range": "10.128.0.0/16",
+    "group_newbits": 4,
+    "subnet_newbits": 4,
+    "group_stride": 1
+  },
+  "dns": [
+    "1.1.1.1"
+  ],
+  "ssh_public_keys": [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO7ZFuqgbK1Do/2VjvydxQao/oTVz2hSN9GWIvpemIET cle-ansible"
+  ],
   "subnets": {
     "dmz": {
       "id": 1,

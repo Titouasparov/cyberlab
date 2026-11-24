@@ -88,6 +88,10 @@ def run(args):
     # One directory per lab instance: two hypervisors run two labs that share the scenario, so a
     # flat layout would overwrite the server keys and the profiles of the other one. Refusing facts
     # without the instance keeps that from happening silently
+    if not (facts.get("vpn") or {}).get("enabled"):
+        print("Error: this lab has no VPN (border.vpn.enabled = false)", file=sys.stderr)
+        sys.exit(1)
+
     instance = facts.get("instance")
     if not instance:
         print("Error: no lab instance in the facts, run terraform apply first", file=sys.stderr)

@@ -50,8 +50,6 @@ variable "lab" {
   type = object({
     default_admin_user     = string
     default_admin_password = string
-    # Number of administrator profiles on the VPN
-    vpn_admins = optional(number, 1)
     # false: no router per group, the border holds .1 of the subnet and serves its DHCP
     subrouter = optional(bool, true)
     # Address plan. The defaults give 10.<group id * 10>.<subnet id>.0/24
@@ -71,8 +69,14 @@ variable "lab" {
     border = object({
       wan_address = string
       wan_gateway = string
-      cpus        = optional(number, 2)
-      memory      = optional(number, 2048)
+      # Who reaches the lab from the WAN. Empty: nothing comes in, the VPN is the only way
+      wan_allowed_sources = optional(list(string), [])
+      cpus                = optional(number, 2)
+      memory              = optional(number, 2048)
+      vpn = optional(object({
+        enabled     = optional(bool, true)
+        admin_count = optional(number, 1)
+      }), {})
     })
     router = optional(object({
       cpus   = optional(number, 2)
@@ -162,17 +166,11 @@ variable "lab" {
     error_message = "The router block references a subnet that is not defined in subnets."
   }
 
-  # Without a group router, the subnets of a group land in the same border zone and nothing filters
-  # between them: inter-subnet filtering lives on the router
-  validation {
-    condition     = var.lab.subrouter || length(var.lab.subnets) == 1
-    error_message = "subrouter = false needs exactly one subnet: without a group router, nothing filters between two subnets."
-  }
-
-  # Only a group router carries these
+  # Inside the zone of a flat group VyOS lets the traffic through, so these rules would be written
+  # nowhere: a group router is the only thing that applies them
   validation {
     condition     = var.lab.subrouter || (length(var.lab.router.students_can_reach) == 0 && length(var.lab.router.allowed_flows) == 0)
-    error_message = "students_can_reach and allowed_flows need subrouter = true: without a router, the students of a group reach its only subnet."
+    error_message = "students_can_reach and allowed_flows need subrouter = true: the subnets of a flat group all see each other, and the students reach them all."
   }
 
   validation {
@@ -203,11 +201,19 @@ variable "lab" {
   # 172.16.0.1 is the server, and the admins start at the peer index 2
   validation {
     condition = (
-      var.lab.vpn_admins >= 1 && floor(var.lab.vpn_admins) == var.lab.vpn_admins
-      && var.lab.vpn_admins <= pow(2, var.lab.addressing.vpn_peer_newbits) - 2
+      var.lab.border.vpn.admin_count >= 1
+      && floor(var.lab.border.vpn.admin_count) == var.lab.border.vpn.admin_count
+      && var.lab.border.vpn.admin_count <= pow(2, var.lab.addressing.vpn_peer_newbits) - 2
     )
-    error_message = "vpn_admins must be a positive integer, the server excluded, that fits in addressing.vpn_peer_newbits bits."
+    error_message = "border.vpn.admin_count must be a positive integer, the server excluded, that fits in addressing.vpn_peer_newbits bits."
   }
+
+  # Without a VPN nothing reaches the machines unless the border lets the WAN in, Ansible included
+  validation {
+    condition     = var.lab.border.vpn.enabled || length(var.lab.border.wan_allowed_sources) > 0
+    error_message = "Without border.vpn.enabled, border.wan_allowed_sources must say who reaches the lab."
+  }
+
 
   # A VyOS router has one NIC for the transit network and one per subnet, and a VM is limited to 10 NICs
   validation {

@@ -124,8 +124,7 @@ run "one_vpn_address_per_admin" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      vpn_admins             = 3
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1", vpn = { admin_count = 3 } }
       ssh_public_keys        = []
       subnets                = { dmz = { id = 20 } }
       machines               = {}
@@ -450,9 +449,10 @@ run "a_lab_without_a_subrouter_is_routed_by_the_border" {
   }
 }
 
-# Without a router, the subnets of a group share one border zone: nothing would filter between them
-run "rejects_several_subnets_without_a_subrouter" {
-  command = plan
+# Several subnets without a group router: the border routes them all and filters between them
+# inside the zone of each group, so the policy of the lab still applies
+run "a_flat_lab_can_hold_several_subnets" {
+  command = apply
   variables {
     lab = {
       default_admin_user     = "admin-test"
@@ -461,13 +461,38 @@ run "rejects_several_subnets_without_a_subrouter" {
       border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
       ssh_public_keys        = []
       subnets                = { dmz = { id = 20 }, intra = { id = 30 } }
-      machines               = {}
+      machines = {
+        web = { id = 10, os = "linux", template = "ubuntu", interfaces = [{ subnet = "dmz", host = 10 }] }
+        db  = { id = 11, os = "linux", template = "ubuntu", interfaces = [{ subnet = "intra", host = 10 }] }
+      }
     }
   }
-  expect_failures = [var.lab]
+
+  assert {
+    condition     = keys(output.networks) == ["alpha/dmz", "alpha/intra", "bravo/dmz", "bravo/intra"]
+    error_message = "Every subnet of every group must exist, with no transit"
+  }
+  # The trunk carries them all: these keys are what the border builds a zone member from
+  assert {
+    condition     = keys(output.facts.border.trunk) == ["alpha/dmz", "alpha/intra", "bravo/dmz", "bravo/intra"]
+    error_message = "Without a group router the border must carry every subnet of every group"
+  }
+  assert {
+    condition     = output.facts.border.trunk["alpha/intra"] == "10.10.30.1/24" && output.facts.border.trunk["bravo/dmz"] == "10.20.20.1/24"
+    error_message = "The border must hold .1 of each subnet it routes"
+  }
+  assert {
+    condition     = length([for key, vm in output.vms : key if vm.kind == "router"]) == 0
+    error_message = "Without a subrouter there is no router VM"
+  }
+  # Two machines in two subnets of the same group, both routed by the border
+  assert {
+    condition     = output.vms["alpha/web"].gateway == "10.10.20.1" && output.vms["alpha/db"].gateway == "10.10.30.1"
+    error_message = "Each machine takes the border address of its own subnet as its gateway"
+  }
 }
 
-# These rules are applied by the group router, which does not exist any more
+# These rules are applied by the group router: without one, nothing would hold them
 run "rejects_router_rules_without_a_subrouter" {
   command = plan
   variables {
@@ -672,17 +697,16 @@ run "rejects_a_group_id_outside_the_vpn_split" {
   expect_failures = [var.lab]
 }
 
-# vpn_admins must fit in the peer space, the server excluded
+# border.vpn.admin_count must fit in the peer space, the server excluded
 run "rejects_too_many_vpn_admins_for_the_peer_split" {
   command = plan
   variables {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1", vpn = { admin_count = 3 } }
       ssh_public_keys        = []
       addressing             = { vpn_peer_newbits = 2 }
-      vpn_admins             = 3
       subnets                = { dmz = { id = 1 } }
       machines               = {}
     }
@@ -743,4 +767,84 @@ run "rejects_a_workspace_that_deploys_no_group" {
   }
 
   expect_failures = [var.groups]
+}
+
+# A lab may run without any VPN, as long as the border says who reaches it from the WAN
+run "a_lab_can_run_without_a_vpn" {
+  command = apply
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border = {
+        wan_address         = "192.168.1.50/24"
+        wan_gateway         = "192.168.1.1"
+        wan_allowed_sources = ["192.168.1.10/32"]
+        vpn                 = { enabled = false }
+      }
+      ssh_public_keys = []
+      subnets         = { dmz = { id = 1 } }
+      machines        = {}
+    }
+  }
+  assert {
+    condition     = output.facts.vpn.enabled == false
+    error_message = "facts.vpn.enabled must say the lab has no VPN"
+  }
+  assert {
+    condition     = output.facts.border.wan_allowed_sources == tolist(["192.168.1.10/32"])
+    error_message = "The border must carry the WAN sources allowed into the lab"
+  }
+  # The rest of the lab does not depend on the VPN
+  assert {
+    condition     = output.facts.networks["alpha/dmz"].cidr == "10.10.1.0/24"
+    error_message = "lab.border.vpn.enabled must not change the address plan"
+  }
+}
+
+# The VPN is the only way in: without it, the WAN sources are mandatory
+run "rejects_a_lab_without_a_vpn_and_without_wan_sources" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1", vpn = { enabled = false } }
+      ssh_public_keys        = []
+      subnets                = { dmz = { id = 1 } }
+      machines               = {}
+    }
+  }
+  expect_failures = [var.lab]
+}
+
+run "rejects_an_unknown_vpn_mode" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1", vpn = { mode = "per-group" } }
+      ssh_public_keys        = []
+      subnets                = { dmz = { id = 1 } }
+      machines               = {}
+    }
+  }
+  expect_failures = [var.lab]
+}
+
+# A documented decision, not an oversight: one profile already reaches every subnet of its group
+run "rejects_the_per_interface_vpn_mode" {
+  command = plan
+  variables {
+    lab = {
+      default_admin_user     = "admin-test"
+      default_admin_password = "default-test"
+      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1", vpn = { mode = "per_interface" } }
+      ssh_public_keys        = []
+      subnets                = { dmz = { id = 1 } }
+      machines               = {}
+    }
+  }
+  expect_failures = [var.lab]
 }

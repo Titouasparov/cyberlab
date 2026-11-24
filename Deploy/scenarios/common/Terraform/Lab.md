@@ -77,7 +77,17 @@ Seule la bordure est sur le trunk. Les routeurs de lab ont une carte réseau par
                         └─ VLAN 220 ── bravo lab (bordure en 10.20.20.1)
 ```
 
-C'est le mode des labs simples : une poignée de machines sur un seul subnet, dupliquées par groupe. Un tel lab doit avoir **exactement un subnet** — sans routeur, ses subnets tomberaient dans la même zone de la bordure et rien ne filtrerait entre eux — et ne peut donc pas utiliser `students_can_reach`, `allowed_flows` ni un subnet `management` : Terraform les refuse. L'isolation entre groupes ne change pas : chaque groupe garde son VLAN, sa zone sur la bordure et son subnet VPN.
+C'est le mode des labs simples : des machines sur un ou plusieurs subnets, dupliquées par groupe.
+
+Un tel lab peut avoir **plusieurs subnets**, chacun avec ses machines. Les VIF d'un groupe entrent toutes dans **sa** zone sur la bordure, et VyOS laisse passer le trafic interne à une zone : les subnets d'un groupe se voient donc tous, sans aucune règle à écrire. En conséquence `students_can_reach` et `allowed_flows` sont refusés par Terraform sans routeur — rien ne les appliquerait — et un étudiant connecté au VPN atteint tous les subnets de son groupe.
+
+C'est l'arbitrage du mode plat : on échange le cloisonnement interne contre la suppression des routeurs de groupe. Un TP qui a besoin qu'un subnet ne voie pas l'autre a besoin d'un routeur, qui est le seul endroit où cette politique est décrite.
+
+L'isolation entre groupes, elle, ne change pas : chaque groupe garde son VLAN, sa zone sur la bordure et son subnet VPN, et deux zones sans couple de règles ne se parlent pas.
+
+Un subnet `management` reste réservé au mode avec routeur : ses flux sont dérivés des interfaces du routeur, et Terraform le refuse sans lui.
+
+L'isolation entre groupes ne change pas : chaque groupe garde son VLAN, sa zone sur la bordure et son subnet VPN.
 
 La coupure d'internet après déploiement reste assurée, par la bordure cette fois, dans la chaîne `FLAT-TO-WAN`.
 

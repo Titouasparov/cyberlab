@@ -1,21 +1,37 @@
-{# Border: one zone per group, plus wan and vpn. No rule between two zones = dropped, so a group never
-   reaches another one. The zone of a group is its transit VIF, or the VIF of its subnet when the lab has
-   no group router (lab.subrouter = false): the border is then the only thing filtering it. #}
-{% set flat_groups = vyos_firewall_groups | selectattr('routed', 'defined') | selectattr('routed', 'equalto', false) | list %}
+{# Border: one zone per group, plus wan and vpn. No rule between two zones = dropped, so a group
+   never reaches another one.
+   The zone of a group carries its transit VIF, or every subnet VIF when the lab has no group
+   router (lab.subrouter = false). Inside a zone VyOS lets the traffic through, so the subnets of
+   such a group all see each other: students_can_reach and allowed_flows are applied by the group
+   router, the only place that holds them, and Terraform refuses them without it.
+   lab_vpn_enabled and vyos_wan_allowed_sources are the two ways in: a lab may have the VPN, the
+   WAN opening, both, or neither -- and with neither, nothing reaches the machines from outside. #}
+{% set flat_zones = vyos_firewall_zones | rejectattr('routed') | list %}
 set firewall global-options state-policy established action accept
 set firewall global-options state-policy related action accept
 
 set firewall group network-group PRIVATE description 'WAN network'
 set firewall group network-group PRIVATE network {{ vyos_interfaces_l3.eth0.subnet }}
+{% if lab_vpn_enabled %}
 
 set firewall group network-group VPN_ADMIN description 'Lab administrators'
 set firewall group network-group VPN_ADMIN network {{ vyos_firewall_vpn_admin_subnet }}
-{% for group in vyos_firewall_groups %}
-set firewall group network-group VPN_{{ group.name | upper }} description 'Students of group {{ group.name }}'
-set firewall group network-group VPN_{{ group.name | upper }} network {{ group.vpn_subnet }}
+{% for zone in vyos_firewall_zones %}
+set firewall group network-group VPN_{{ zone.name | upper }} description 'Students of group {{ zone.name }}'
+set firewall group network-group VPN_{{ zone.name | upper }} network {{ vyos_vpn_groups[zone.name].subnet }}
 {% endfor %}
-{% if flat_groups %}
+{% endif %}
+{% if vyos_wan_allowed_sources %}
+
+{# CIDRs, so a network-group: an address-group would not take a prefix #}
+set firewall group network-group WAN_ALLOWED description 'Allowed to reach the lab from the WAN'
+{% for source in vyos_wan_allowed_sources %}
+set firewall group network-group WAN_ALLOWED network {{ source }}
+{% endfor %}
+{% endif %}
+{% if flat_zones %}
 {# Without a group router there is no ANY-TO-TRANSIT chain: the border holds the internet cut #}
+
 set firewall group address-group LAB_INSTALLERS description 'Machines allowed to reach the internet'
 {% for address in vyos_firewall_lab_installers %}
 set firewall group address-group LAB_INSTALLERS address {{ address }}
@@ -26,7 +42,7 @@ set firewall ipv4 name LAB-TO-WAN default-action accept
 set firewall ipv4 name LAB-TO-WAN rule 5 action drop
 set firewall ipv4 name LAB-TO-WAN rule 5 description 'No access to the local networks of the host'
 set firewall ipv4 name LAB-TO-WAN rule 5 destination group network-group PRIVATE
-{% if flat_groups %}
+{% if flat_zones %}
 set firewall ipv4 name FLAT-TO-WAN default-action drop
 set firewall ipv4 name FLAT-TO-WAN rule 5 action drop
 set firewall ipv4 name FLAT-TO-WAN rule 5 description 'No access to the local networks of the host'
@@ -35,33 +51,52 @@ set firewall ipv4 name FLAT-TO-WAN rule 10 action accept
 set firewall ipv4 name FLAT-TO-WAN rule 10 description 'Internet during the deployment'
 set firewall ipv4 name FLAT-TO-WAN rule 10 source group address-group LAB_INSTALLERS
 {% endif %}
+{% if vyos_wan_allowed_sources %}
+{# The way in when there is no VPN. Replies travel on the established state policy, so the lab
+   still cannot open a connection towards the host network #}
+set firewall ipv4 name WAN-TO-LAB default-action drop
+set firewall ipv4 name WAN-TO-LAB rule 5 action accept
+set firewall ipv4 name WAN-TO-LAB rule 5 description 'Allowed WAN sources reach the lab'
+set firewall ipv4 name WAN-TO-LAB rule 5 source group network-group WAN_ALLOWED
+{% endif %}
+{% if lab_vpn_enabled %}
 set firewall ipv4 name VPN-TO-VPN default-action drop
 set firewall ipv4 name VPN-TO-VPN rule 5 action accept
 set firewall ipv4 name VPN-TO-VPN rule 5 description 'Students cannot reach each other'
 set firewall ipv4 name VPN-TO-VPN rule 5 source group network-group VPN_ADMIN
-{% for group in vyos_firewall_groups %}
-set firewall ipv4 name VPN-TO-{{ group.name | upper }} default-action drop
-set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 5 action accept
-set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 5 description 'Students of this group'
-set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 5 source group network-group VPN_{{ group.name | upper }}
-set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 10 action accept
-set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 10 description 'Administrators'
-set firewall ipv4 name VPN-TO-{{ group.name | upper }} rule 10 source group network-group VPN_ADMIN
+{% for zone in vyos_firewall_zones %}
+set firewall ipv4 name VPN-TO-{{ zone.name | upper }} default-action drop
+set firewall ipv4 name VPN-TO-{{ zone.name | upper }} rule 5 action accept
+set firewall ipv4 name VPN-TO-{{ zone.name | upper }} rule 5 description 'Students of this group'
+set firewall ipv4 name VPN-TO-{{ zone.name | upper }} rule 5 source group network-group VPN_{{ zone.name | upper }}
+set firewall ipv4 name VPN-TO-{{ zone.name | upper }} rule 10 action accept
+set firewall ipv4 name VPN-TO-{{ zone.name | upper }} rule 10 description 'Administrators'
+set firewall ipv4 name VPN-TO-{{ zone.name | upper }} rule 10 source group network-group VPN_ADMIN
 
-set firewall ipv4 name {{ group.name | upper }}-TO-VPN default-action drop
-set firewall ipv4 name {{ group.name | upper }}-TO-VPN rule 5 action accept
-set firewall ipv4 name {{ group.name | upper }}-TO-VPN rule 5 destination group network-group VPN_{{ group.name | upper }}
+set firewall ipv4 name {{ zone.name | upper }}-TO-VPN default-action drop
+set firewall ipv4 name {{ zone.name | upper }}-TO-VPN rule 5 action accept
+set firewall ipv4 name {{ zone.name | upper }}-TO-VPN rule 5 destination group network-group VPN_{{ zone.name | upper }}
 {% endfor %}
+{% endif %}
 
 set firewall zone wan description 'Host network and internet'
 set firewall zone wan member interface {{ vyos_firewall_wan_interface }}
+{% if lab_vpn_enabled %}
 set firewall zone vpn description 'Students and administrators'
 set firewall zone vpn member interface {{ vyos_firewall_vpn_interface }}
 set firewall zone vpn intra-zone-filtering firewall name VPN-TO-VPN
-{% for group in vyos_firewall_groups %}
-set firewall zone {{ group.name }} description '{{ 'Transit of group' if group.routed | default(true) else 'Subnet of group' }} {{ group.name }}'
-set firewall zone {{ group.name }} member interface {{ group.interface }}
-set firewall zone {{ group.name }} from vpn firewall name VPN-TO-{{ group.name | upper }}
-set firewall zone vpn from {{ group.name }} firewall name {{ group.name | upper }}-TO-VPN
-set firewall zone wan from {{ group.name }} firewall name {{ 'LAB-TO-WAN' if group.routed | default(true) else 'FLAT-TO-WAN' }}
+{% endif %}
+{% for zone in vyos_firewall_zones %}
+set firewall zone {{ zone.name }} description '{{ 'Transit of group' if zone.routed else 'Subnets of group' }} {{ zone.name }}'
+{% for interface in zone.interfaces %}
+set firewall zone {{ zone.name }} member interface {{ interface }}
+{% endfor %}
+{% if lab_vpn_enabled %}
+set firewall zone {{ zone.name }} from vpn firewall name VPN-TO-{{ zone.name | upper }}
+set firewall zone vpn from {{ zone.name }} firewall name {{ zone.name | upper }}-TO-VPN
+{% endif %}
+{% if vyos_wan_allowed_sources %}
+set firewall zone {{ zone.name }} from wan firewall name WAN-TO-LAB
+{% endif %}
+set firewall zone wan from {{ zone.name }} firewall name {{ 'LAB-TO-WAN' if zone.routed else 'FLAT-TO-WAN' }}
 {% endfor %}

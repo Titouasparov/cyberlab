@@ -1,11 +1,23 @@
-{# Group router: one zone per subnet, plus transit towards the border. No rule between two zones = dropped. #}
+{# Group router: one zone per subnet, plus transit towards the border. No rule between two zones = dropped.
+   The sources allowed into a subnet are the VPN peers, the allowed WAN sources, or both: with neither,
+   TRANSIT-TO-* drops everything and the subnets are unreachable from outside the group. #}
 set firewall global-options state-policy established action accept
 set firewall global-options state-policy related action accept
+{% if lab_vpn_enabled %}
 
 set firewall group network-group VPN_STUDENTS description 'Students of this group'
 set firewall group network-group VPN_STUDENTS network {{ vyos_firewall_vpn_subnet }}
 set firewall group network-group VPN_ADMIN description 'Lab administrators'
 set firewall group network-group VPN_ADMIN network {{ vyos_firewall_vpn_admin_subnet }}
+{% endif %}
+{% if vyos_wan_allowed_sources %}
+
+set firewall group network-group WAN_ALLOWED description 'Allowed to reach the lab from the WAN'
+{% for source in vyos_wan_allowed_sources %}
+set firewall group network-group WAN_ALLOWED network {{ source }}
+{% endfor %}
+{% endif %}
+
 set firewall group address-group LAB_INSTALLERS description 'Machines allowed to reach the internet'
 {% for address in vyos_firewall_lab_installers %}
 set firewall group address-group LAB_INSTALLERS address {{ address }}
@@ -15,21 +27,37 @@ set firewall ipv4 name ANY-TO-TRANSIT default-action drop
 set firewall ipv4 name ANY-TO-TRANSIT rule 5 action accept
 set firewall ipv4 name ANY-TO-TRANSIT rule 5 description 'Internet during the deployment'
 set firewall ipv4 name ANY-TO-TRANSIT rule 5 source group address-group LAB_INSTALLERS
+{% if lab_vpn_enabled %}
 
 set firewall ipv4 name ANY-TO-TRANSIT rule 10 action accept
 set firewall ipv4 name ANY-TO-TRANSIT rule 10 description 'Allows machines to reach the vpn subnet'
 set firewall ipv4 name ANY-TO-TRANSIT rule 10 destination group network-group VPN_STUDENTS
+{% endif %}
 
 set firewall ipv4 name TRANSIT-TO-ADMIN default-action drop
+{% if lab_vpn_enabled %}
 set firewall ipv4 name TRANSIT-TO-ADMIN rule 5 action accept
+set firewall ipv4 name TRANSIT-TO-ADMIN rule 5 description 'Administrators on the VPN'
 set firewall ipv4 name TRANSIT-TO-ADMIN rule 5 source group network-group VPN_ADMIN
+{% endif %}
+{% if vyos_wan_allowed_sources %}
+set firewall ipv4 name TRANSIT-TO-ADMIN rule 15 action accept
+set firewall ipv4 name TRANSIT-TO-ADMIN rule 15 description 'Allowed WAN sources'
+set firewall ipv4 name TRANSIT-TO-ADMIN rule 15 source group network-group WAN_ALLOWED
+{% endif %}
 set firewall ipv4 name TRANSIT-TO-STUDENTS default-action drop
+{% if lab_vpn_enabled %}
 set firewall ipv4 name TRANSIT-TO-STUDENTS rule 5 action accept
 set firewall ipv4 name TRANSIT-TO-STUDENTS rule 5 source group network-group VPN_ADMIN
 set firewall ipv4 name TRANSIT-TO-STUDENTS rule 10 action accept
 set firewall ipv4 name TRANSIT-TO-STUDENTS rule 10 source group network-group VPN_STUDENTS
+{% endif %}
+{% if vyos_wan_allowed_sources %}
+set firewall ipv4 name TRANSIT-TO-STUDENTS rule 15 action accept
+set firewall ipv4 name TRANSIT-TO-STUDENTS rule 15 description 'Allowed WAN sources'
+set firewall ipv4 name TRANSIT-TO-STUDENTS rule 15 source group network-group WAN_ALLOWED
+{% endif %}
 set firewall ipv4 name SUBNET-TO-SUBNET default-action accept
-
 
 set firewall zone transit description 'Border, VPN and internet'
 set firewall zone transit member interface {{ vyos_firewall_transit_interface }}

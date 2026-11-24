@@ -212,7 +212,7 @@ The variables written by hand are in YAML: `scenarios/common/ansible/inventory/g
 
 ### VPN profiles
 
-One profile per student, in `../Wireguard/$SCENARIO/<instance>/peers/<group>/`, and one per administrator in `../Wireguard/$SCENARIO/<instance>/peers/admin/`. The instance is named by the facts, not by the command line, so two hypervisors never overwrite each other's server keys and profiles; the `vyos` step reads the matching `server/vars.json` by itself, from the same state the inventory was built from. Set the number of administrators with `vpn_admins` in `lab.json`, then run this command and the `vyos` step. Each person keeps their own profile: WireGuard only attaches a key to one machine at a time. Running it again keeps the existing keys, adds new students and revokes those removed from `groups.json`. The endpoint written in the profiles is the WAN address of the border, read from the Terraform output.
+One profile per student, in `../Wireguard/$SCENARIO/<instance>/peers/<group>/`, and one per administrator in `../Wireguard/$SCENARIO/<instance>/peers/admin/`. The instance is named by the facts, not by the command line, so two hypervisors never overwrite each other's server keys and profiles; the `vyos` step reads the matching `server/vars.json` by itself, from the same state the inventory was built from. Set the number of administrators with `border.vpn.admin_count` in `lab.json`, then run this command and the `vyos` step. Each person keeps their own profile: WireGuard only attaches a key to one machine at a time. Running it again keeps the existing keys, adds new students and revokes those removed from `groups.json`. The endpoint written in the profiles is the WAN address of the border, read from the Terraform output.
 
 Proxmox:
 
@@ -289,6 +289,17 @@ The instance is the Terraform workspace of the state the facts come from, `defau
 Neither command names it: `cyberlab flags` takes `--output-dir` and builds the file name from the
 facts, and the `flags` playbook reads `lab_instance`, set by the inventory plugin from that same
 state. So nothing has to repeat it, and no run can write to the answer key of the other lab.
+
+### A lab without a VPN
+
+`border.vpn.enabled = false` deploys a lab with no WireGuard at all. The border then has no way in
+of its own, so `border.wan_allowed_sources` becomes mandatory — Terraform refuses the lab without
+it — and must list who reaches the machines: your own address rather than its whole `/24`, since
+that opening applies to every group alike and bypasses the per-group split of the VPN.
+
+Two steps change: [VPN profiles](#vpn-profiles) is skipped, and `cyberlab lab-vpn` refuses to run
+on such a lab; the [vyos](#vyos) step configures no WireGuard and opens the `WAN-TO-LAB` chain on
+each group instead. Everything else is identical.
 
 Generate the key, Proxmox:
 

@@ -22,6 +22,9 @@ output "facts" {
     firewall = { nat_sources = [local.addressing.lab_range] }
     border = {
       wan_subnet = cidrsubnet(var.lab.border.wan_address, 0, 0)
+      # Who may reach the lab from the WAN: empty unless the scenario says so. Without a VPN it is
+      # the only way in, so the firewall of the border and of the routers both open it
+      wan_allowed_sources = var.lab.border.wan_allowed_sources
       # the address it carries on each VLAN it routes. Key: <group>/<subnet>
       trunk = local.border_addresses
     }

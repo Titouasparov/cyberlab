@@ -10,19 +10,22 @@
   pre_tasks:
     - name: Check that the generated variables are loaded
       ansible.builtin.assert:
-        that: vyos_firewall_vpn_admin_subnet is defined
+        that: vyos_interfaces_l3 is defined
         fail_msg: "No generated variables for {{ inventory_hostname }}: -i must point to scenarios/<name>/inventory, where tf_inventory.yaml runs the inventory plugin"
         quiet: true
 
     # lab_scenario and lab_instance come from the inventory plugin, which reads them from the state
-    # itself: the file loaded always matches the lab the inventory was built from
+    # itself: the file loaded always matches the lab the inventory was built from. Without a VPN
+    # `cyberlab lab-vpn` wrote nothing, so there is no file to load
     - name: Load the generated WireGuard variables of this lab
       ansible.builtin.include_vars:
         file: "{{ wireguard_config_dir }}/{{ lab_scenario }}/{{ lab_instance }}/server/vars.json"
+      when: lab_vpn_enabled
 
   roles:
     - role: vyos_base
     - role: vyos_wireguard
+      when: lab_vpn_enabled
       vars:
         wireguard_configure: "server"
     - role: vyos_firewall
@@ -37,7 +40,7 @@
   pre_tasks:
     - name: Check that the generated variables are loaded
       ansible.builtin.assert:
-        that: vyos_firewall_vpn_admin_subnet is defined
+        that: vyos_interfaces_l3 is defined
         fail_msg: "No generated variables for {{ inventory_hostname }}: -i must point to scenarios/<name>/inventory, where tf_inventory.yaml runs the inventory plugin"
         quiet: true
 

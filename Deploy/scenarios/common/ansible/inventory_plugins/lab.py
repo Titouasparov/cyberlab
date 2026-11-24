@@ -93,6 +93,22 @@ class InventoryModule(BaseInventoryPlugin):
             check=True
         )
         facts = loader.load(result.stdout)["lab"]["value"]
+
+        # Ansible downgrades any exception here to a warning and silently drops every host, so the
+        # facts are checked once, by hand, rather than failing later on a KeyError nobody can read
+        missing = [
+            key for key, present in {
+                "instance": "instance" in facts,
+                "vpn.enabled": "enabled" in (facts.get("vpn") or {}),
+                "border.wan_allowed_sources": "wan_allowed_sources" in facts.get("border", {}),
+            }.items() if not present
+        ]
+        if missing:
+            raise AnsibleParserError(
+                f"The Terraform state of {tf_dir} predates this plugin, missing: {', '.join(missing)}. "
+                "Run terraform apply in that root."
+            )
+
         roles = loader.load_from_file(os.path.join(config_dir, os.path.expanduser(role_file)))
 
         # Read from the state itself, not from the environment: a role that needs a file per lab
@@ -172,6 +188,11 @@ class InventoryModule(BaseInventoryPlugin):
         vifs = [net for net in networks if f"{net['group']}/{net['subnet']}" in facts["border"]["trunk"]]
         transits = [net for net in vifs if net["subnet"] == "transit"]
 
+        # Insertion order follows the VLAN sort above, so the generated configuration is stable
+        vifs_by_group = {}
+        for vif in vifs:
+            vifs_by_group.setdefault(vif["group"], []).append(vif)
+
         border_nics = facts["vms"]["border"]["nics"]
         wan_address = border_nics[0]["address"]
         return {
@@ -194,16 +215,23 @@ class InventoryModule(BaseInventoryPlugin):
                 for net in transits
             ],
             "vyos_nat_sources": facts["firewall"].get("nat_sources", NAT_SOURCES),
+            # One field decides everywhere: the templates never test a null, a length or a type
+            "lab_vpn_enabled": facts["vpn"]["enabled"],
             "vyos_firewall_vpn_admin_subnet": facts["vpn"]["admin_subnet"],
-            "vyos_firewall_groups": [
+            "vyos_vpn_groups": facts["vpn"]["groups"],
+            "vyos_wan_allowed_sources": facts["border"]["wan_allowed_sources"],
+            # One zone per group, carrying its transit VIF or every subnet VIF the border routes
+            # itself. Inside a zone VyOS lets the traffic through, so the subnets of a flat group
+            # all see each other: the rules of students_can_reach and allowed_flows need a group
+            # router, which is the only place that applies them
+            "vyos_firewall_zones": [
                 {
-                    "name": net["group"],
-                    "interface": f"eth1.{net['vlan']}",
-                    "vpn_subnet": facts["vpn"]["groups"][net["group"]]["subnet"],
+                    "name": group,
+                    "interfaces": [f"eth1.{net['vlan']}" for net in group_vifs],
                     # a group that has a router already has its own filtering on it
                     "routed": bool(transits),
                 }
-                for net in vifs
+                for group, group_vifs in vifs_by_group.items()
             ],
             # Without a router, the border holds the internet cut of the machines (LAB_INSTALLERS).
             # Otherwise each router holds the one of its own group
@@ -247,7 +275,7 @@ class InventoryModule(BaseInventoryPlugin):
             ],
         }
 
-    def router_vars(self,vm, facts):
+    def router_vars(self, vm, facts):
         """vyos_base variables of a group router. The NIC order gives the interface name."""
         interfaces = {}
         firewall_subnets = []
@@ -283,8 +311,11 @@ class InventoryModule(BaseInventoryPlugin):
             "vyos_firewall_subnets": firewall_subnets,
             "vyos_firewall_students_can_reach": facts["router"]["students_can_reach"],
             "vyos_firewall_allowed_flows": flows,
-            "vyos_firewall_vpn_subnet": facts["vpn"]["groups"][vm["group"]]["subnet"],
+            "lab_vpn_enabled": facts["vpn"]["enabled"],
+            "vyos_firewall_vpn_subnet": facts["vpn"]["groups"].get(vm["group"], {}).get("subnet"),
             "vyos_firewall_vpn_admin_subnet": facts["vpn"]["admin_subnet"],
+            # Without a VPN these are the only sources that reach the subnets from the transit
+            "vyos_wan_allowed_sources": facts["border"]["wan_allowed_sources"],
             # Known addresses only: a pure DHCP lease is not in LAB_INSTALLERS (no internet while deploying)
             "vyos_firewall_machines": sorted(
                 str(ipaddress.ip_interface(nic["address"]).ip)
