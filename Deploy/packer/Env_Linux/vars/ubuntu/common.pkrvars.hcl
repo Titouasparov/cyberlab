@@ -1,4 +1,6 @@
-template_name  = "template-ubuntu-server"
+# What every Ubuntu template shares: the autoinstall sequence and the account Packer builds with.
+# Stack it with a provider file and a template file:
+#   -var-file=vars/ubuntu/base -var-file=vars/ubuntu/vmware -var-file=vars/ubuntu/web
 
 use_cloud_init = true
 

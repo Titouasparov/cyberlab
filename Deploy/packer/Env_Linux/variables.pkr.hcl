@@ -66,11 +66,6 @@ variable "disk_size"{
   type = string
   default = "20G"
 }
-variable "provisioning_scripts" { 
-  type = list(string) 
-  default=null
-}
-
 variable "template_name" {type = string}
 
 
@@ -103,10 +98,6 @@ variable "boot_commands"{
   default = []
 }
 
-variable "gateaway" {
-  type = string
-  default = ""
-}
 
 
 
@@ -153,4 +144,20 @@ variable "static_gateway" {
 variable "static_dns" {
   type = list(string)
   default = ["1.1.1.1"]
+}
+
+# Shell scripts run on the guest before the cleaning, relative to this directory. This is how a
+# specialised template is built from the same base: the var file of a template names the runtimes
+# it bakes in, and nothing else changes. Ansible still checks and installs what it needs, so a
+# machine deployed from the plain base works too -- only slower, and with the internet open
+variable "provision_scripts" {
+  type    = list(string)
+  default = ["scripts/ubuntu/noop.sh"]
+}
+
+# Which template of its family this is. Its Proxmox id and its VMware build address follow from it,
+# so a var file only says what the template is, never where the build machinery puts it
+variable "template_index" {
+  type    = number
+  default = 0
 }

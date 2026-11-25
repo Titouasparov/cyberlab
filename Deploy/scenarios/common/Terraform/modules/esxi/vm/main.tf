@@ -38,7 +38,7 @@ locals {
     vyos = var.os != "vyos" ? null : templatefile("${path.module}/../../../cloud-init/vyos-user-data.yaml.tftpl", {
       commands = var.commands
     })
-    linux = var.os != "linux" ? null : templatefile("${path.module}/templates/linux-user-data.yaml.tftpl", {
+    linux = var.os != "linux" ? null : templatefile("${path.module}/../../../cloud-init/linux-user-data.yaml.tftpl", {
       hostname       = var.hostname
       admin_user     = var.admin_user
       admin_password = var.admin_password
@@ -126,8 +126,8 @@ resource "terraform_data" "vm" {
   }
 
   provisioner "remote-exec" {
-    when   = destroy
+    when       = destroy
     on_failure = continue
-    inline = [nonsensitive(self.input.destroy)]
+    inline     = [nonsensitive(self.input.destroy)]
   }
 }

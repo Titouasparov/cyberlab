@@ -1,4 +1,4 @@
 {
-  "alpha": { "id": 1, "students": 4, "workspaces":["esxi1"] },
-  "hackers": {"id":2, "students": 5}
+  "alpha": { "id": 1, "students": 4, "workspaces":["esxi1","default"] },
+  "hackers": {"id":2, "students": 5,"workspaces":["esxi2"]}
 }

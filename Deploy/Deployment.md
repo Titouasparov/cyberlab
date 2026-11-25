@@ -82,6 +82,24 @@ packer init packer/Env_Linux/
 packer init packer/Env_Windows/
 ```
 
+Each family of templates — `ubuntu`, `vyos`, `winserver2022`, `winenterprise` — is built from one
+Packer build, specialised by the var files it is given. They stack in three layers, the same on both
+providers: the OS, the build machine, then the template itself. The `vars/README.md` of each
+environment says what belongs to each layer, and adding a template is one file in its `templates/`.
+
+`template-ubuntu-web` and `template-ubuntu-docker` are that base with the runtimes of a family baked
+in: Apache, PHP and its extensions, MariaDB, Composer and Node for the first, the Docker engine, its
+pre-pulled images and Python for the second, from the scripts of `packer/Env_Linux/scripts/ubuntu`.
+
+Why bake them: installing them at deployment time wants the internet open on every machine of every
+group, takes minutes each, and follows moving versions — a lab deployed twice a year apart would not
+be the same lab. Nothing *depends* on them, though: the Ansible roles check each runtime and install
+what is missing, so a machine on the plain `ubuntu` template still works, only slower.
+
+What never goes in a template: the applications, their databases, the flags and any password. Those
+belong to the scenario, change often, and would leak in an image shared between labs. A machine
+picks its template with `template:` in `lab.json`.
+
 ### Proxmox
 
 Packer creates the templates directly on the Proxmox host.
@@ -89,31 +107,43 @@ Packer creates the templates directly on the Proxmox host.
 Packer for vyos:
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -only="vyos.proxmox-iso.base-linux" -var-file="packer/Env_Linux/vars/vyos/proxmox/tpl-vyos-server-proxmox.pkrvars.hcl" -var-file="packer/Env_Linux/vars/vyos/tpl-vyos-server-common.pkrvars.hcl" -var-file=/tmp/vars.json packer/Env_Linux; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -only="vyos.proxmox-iso.base-linux" -var-file="packer/Env_Linux/vars/vyos/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/vyos/proxmox/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/vyos/templates/router.pkrvars.hcl" -var-file=/tmp/vars.json packer/Env_Linux; rm -f /tmp/vars.json
 ```
 
 Packer for ubuntu (see [Ubuntu VM on DHCP after a replace](#ubuntu-vm-on-dhcp-after-a-replace)):
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -only="ubuntu.proxmox-iso.base-linux" -var-file="packer/Env_Linux/vars/ubuntu/proxmox/tpl-ubuntu-server-proxmox.pkrvars.hcl" -var-file="packer/Env_Linux/vars/ubuntu/tpl-ubuntu-server-common.pkrvars.hcl" -var-file=/tmp/vars.json packer/Env_Linux; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -only="ubuntu.proxmox-iso.base-linux" -var-file="packer/Env_Linux/vars/ubuntu/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/ubuntu/proxmox/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/ubuntu/templates/server.pkrvars.hcl" -var-file=/tmp/vars.json packer/Env_Linux; rm -f /tmp/vars.json
+```
+
+Packer for ubuntu-web:
+
+```bash
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -only="ubuntu.proxmox-iso.base-linux" -var-file="packer/Env_Linux/vars/ubuntu/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/ubuntu/proxmox/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/ubuntu/templates/web.pkrvars.hcl" -var-file=/tmp/vars.json packer/Env_Linux; rm -f /tmp/vars.json
+```
+
+Packer for ubuntu-docker:
+
+```bash
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -only="ubuntu.proxmox-iso.base-linux" -var-file="packer/Env_Linux/vars/ubuntu/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/ubuntu/proxmox/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/ubuntu/templates/docker.pkrvars.hcl" -var-file=/tmp/vars.json packer/Env_Linux; rm -f /tmp/vars.json
 ```
 
 Packer for windows server:
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -only="windows.proxmox-iso.base-windows" -var-file="packer/Env_Windows/vars/winServer2022/Proxmox/tpl-winserver2022-proxmox.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winServer2022/tpl-winserver2022-common.pkrvars.hcl" -var-file=/tmp/vars.json packer/Env_Windows; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -only="windows.proxmox-iso.base-windows" -var-file="packer/Env_Windows/vars/winserver2022/common.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winserver2022/proxmox/common.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winserver2022/templates/server.pkrvars.hcl" -var-file=/tmp/vars.json packer/Env_Windows; rm -f /tmp/vars.json
 ```
 
 Packer for the MSSQL server (same base + SQL Server 2022 ISO downloaded in `C:\Install`, installed later by Ansible):
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -only="windows.proxmox-iso.base-windows" -var-file="packer/Env_Windows/vars/winServer2022/Proxmox/tpl-winserver2022-mssql-proxmox.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winServer2022/tpl-winserver2022-common.pkrvars.hcl" -var-file=/tmp/vars.json packer/Env_Windows; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -only="windows.proxmox-iso.base-windows" -var-file="packer/Env_Windows/vars/winserver2022/common.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winserver2022/proxmox/common.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winserver2022/templates/mssql.pkrvars.hcl" -var-file=/tmp/vars.json packer/Env_Windows; rm -f /tmp/vars.json
 ```
 
 Packer for workstation:
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -only="windows.proxmox-iso.base-windows" -var-file="packer/Env_Windows/vars/winEnterprise/Proxmox/tpl-wk-windows-proxmox.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winEnterprise/tpl-wk-windows-common.pkrvars.hcl" -var-file=/tmp/vars.json packer/Env_Windows; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && packer build -only="windows.proxmox-iso.base-windows" -var-file="packer/Env_Windows/vars/winenterprise/common.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winenterprise/proxmox/common.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winenterprise/templates/workstation.pkrvars.hcl" -var-file=/tmp/vars.json packer/Env_Windows; rm -f /tmp/vars.json
 ```
 
 ### VMware
@@ -123,31 +153,43 @@ Packer builds the OVA locally, then Terraform imports them on the ESXi.
 Packer for vyos:
 
 ```bash
-packer build -only="vyos.vmware-iso.base-linux" -var-file="packer/Env_Linux/vars/vyos/vmware/tpl-vyos-server-vmware.pkrvars.hcl" -var-file="packer/Env_Linux/vars/vyos/tpl-vyos-server-common.pkrvars.hcl" packer/Env_Linux
+packer build -only="vyos.vmware-iso.base-linux" -var-file="packer/Env_Linux/vars/vyos/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/vyos/vmware/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/vyos/templates/router.pkrvars.hcl" packer/Env_Linux
 ```
 
 Packer for ubuntu:
 
 ```bash
-packer build -only="ubuntu.vmware-iso.base-linux" -var-file="packer/Env_Linux/vars/ubuntu/vmware/tpl-ubuntu-server-vmware.pkrvars.hcl" -var-file="packer/Env_Linux/vars/ubuntu/tpl-ubuntu-server-common.pkrvars.hcl" packer/Env_Linux
+packer build -only="ubuntu.vmware-iso.base-linux" -var-file="packer/Env_Linux/vars/ubuntu/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/ubuntu/vmware/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/ubuntu/templates/server.pkrvars.hcl" packer/Env_Linux
+```
+
+Packer for ubuntu-web:
+
+```bash
+packer build -only="ubuntu.vmware-iso.base-linux" -var-file="packer/Env_Linux/vars/ubuntu/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/ubuntu/vmware/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/ubuntu/templates/web.pkrvars.hcl" packer/Env_Linux
+```
+
+Packer for ubuntu-docker:
+
+```bash
+packer build -only="ubuntu.vmware-iso.base-linux" -var-file="packer/Env_Linux/vars/ubuntu/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/ubuntu/vmware/common.pkrvars.hcl" -var-file="packer/Env_Linux/vars/ubuntu/templates/docker.pkrvars.hcl" packer/Env_Linux
 ```
 
 Packer for windows server:
 
 ```bash
-packer build -only="windows.vmware-iso.base-windows" -var-file="packer/Env_Windows/vars/winServer2022/Vmware/tpl-winserver2022-vmware.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winServer2022/tpl-winserver2022-common.pkrvars.hcl" packer/Env_Windows
+packer build -only="windows.vmware-iso.base-windows" -var-file="packer/Env_Windows/vars/winserver2022/common.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winserver2022/vmware/common.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winserver2022/templates/server.pkrvars.hcl" packer/Env_Windows
 ```
 
 Packer for the MSSQL server (same base + SQL Server 2022 ISO downloaded in `C:\Install`, installed later by Ansible):
 
 ```bash
-packer build -only="windows.vmware-iso.base-windows" -var-file="packer/Env_Windows/vars/winServer2022/Vmware/tpl-winserver2022-mssql-vmware.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winServer2022/tpl-winserver2022-common.pkrvars.hcl" packer/Env_Windows
+packer build -only="windows.vmware-iso.base-windows" -var-file="packer/Env_Windows/vars/winserver2022/common.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winserver2022/vmware/common.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winserver2022/templates/mssql.pkrvars.hcl" packer/Env_Windows
 ```
 
 Packer for workstation:
 
 ```bash
-packer build -only="windows.vmware-iso.base-windows" -var-file="packer/Env_Windows/vars/winEnterprise/Vmware/tpl-wk-windows-vmware.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winEnterprise/tpl-wk-windows-common.pkrvars.hcl" packer/Env_Windows
+packer build -only="windows.vmware-iso.base-windows" -var-file="packer/Env_Windows/vars/winenterprise/common.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winenterprise/vmware/common.pkrvars.hcl" -var-file="packer/Env_Windows/vars/winenterprise/templates/workstation.pkrvars.hcl" packer/Env_Windows
 ```
 
 Import the OVA on the ESXi:

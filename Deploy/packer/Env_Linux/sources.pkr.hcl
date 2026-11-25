@@ -1,19 +1,18 @@
 locals {
   disk_size_mb = parseint(trimsuffix(var.disk_size, "G"), 10) * 1024
 
-  boot_command = [
-    for cmd in var.boot_commands : replace(
-      replace(cmd, "__IP_INSTALL__", var.ssh_host != null ? var.ssh_host : ""),
-      "__GATEWAY__", var.gateaway != null ? var.gateaway : ""
-    )
-  ]
+  # One number per template: its Proxmox id and the address the VMware build reaches it on follow
+  # from it, so a var file never repeats where the build machinery puts things. Either stays
+  # overridable, which is how the VyOS template keeps its own id
+  vm_id    = var.vm_id != null ? var.vm_id : 410 + var.template_index
+  ssh_host = var.ssh_host != null ? var.ssh_host : "192.168.254.${50 + var.template_index}"
 
 
   # user data for cloud init
   user_data_vmware = templatefile(abspath("${path.root}/Cloud-init/user-data.pkrtpl.hcl"), {
     # null = dhcp for packer provisionning. Rendered on every build, including Proxmox where ssh_host
     # comes without static_gateway: the template cannot render a static address without a gateway
-    static_ip      = var.static_gateway != null ? var.ssh_host : null
+    static_ip      = var.static_gateway != null ? local.ssh_host : null
     static_prefix  = 24
     static_gateway = var.static_gateway
     static_dns     = ["1.1.1.1"]
@@ -38,7 +37,7 @@ source "proxmox-iso" "base-linux" {
 
     # Template name
     template_name = var.template_name
-    vm_id = var.vm_id
+    vm_id = local.vm_id
 
     # Specs
     cores = var.cores
@@ -122,7 +121,7 @@ source "proxmox-iso" "base-linux" {
     ssh_timeout  = "20m"
 
     boot_wait    = var.boot_wait
-    boot_command = local.boot_command
+    boot_command = var.boot_commands
 }
 
 
@@ -162,7 +161,7 @@ source "vmware-iso" "base-linux" {
   communicator = var.communicator
   ssh_username = var.ssh_username
   ssh_password = var.ssh_password
-  ssh_host     = var.ssh_host
+  ssh_host     = local.ssh_host
   ssh_timeout  = "20m"
 
   # Arrêt assuré par le poweroff du boot_command (communicator = "none")
@@ -170,7 +169,7 @@ source "vmware-iso" "base-linux" {
 
   # Boot
   boot_wait    = var.boot_wait
-  boot_command = local.boot_command
+  boot_command = var.boot_commands
 
   # shutdown
   shutdown_command = "echo 'packer' | sudo -S shutdown -P now"

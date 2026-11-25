@@ -90,6 +90,11 @@ module "linux" {
 
   wait_for_ip = !anytrue([for nic in each.value.nics : nic.dhcp])
 
+  # The same cloud-config as on ESXi, so the admin account and the neutralising of the `ubuntu`
+  # account of the template are described once for both hypervisors. linux_instance already feeds
+  # it hostname, admin_user, admin_password and ssh_keys from the arguments below
+  user_data_path = "${path.module}/../../../cloud-init/linux-user-data.yaml.tftpl"
+
   admin_user     = each.value.admin_user
   admin_password = each.value.admin_password
   ssh_keys       = local.lab.ssh_public_keys

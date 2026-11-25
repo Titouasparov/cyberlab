@@ -92,10 +92,19 @@ class InventoryModule(BaseInventoryPlugin):
             text=True,
             check=True
         )
-        facts = loader.load(result.stdout)["lab"]["value"]
+        outputs = loader.load(result.stdout)
 
-        # Ansible downgrades any exception here to a warning and silently drops every host, so the
-        # facts are checked once, by hand, rather than failing later on a KeyError nobody can read
+        # Ansible downgrades any exception here to a warning and silently drops every host, so what
+        # the root gives back is checked by hand rather than failing on a KeyError nobody can read
+        if "lab" not in outputs:
+            raise AnsibleParserError(
+                f"No `lab` output in {tf_dir}: that root has not been applied, or its selected "
+                f"workspace ({os.environ.get('TF_WORKSPACE') or 'the one of .terraform/environment'}) "
+                "holds no state. On the other hypervisor, set AIROCORP_PROVIDER."
+            )
+
+        facts = outputs["lab"]["value"]
+
         missing = [
             key for key, present in {
                 "instance": "instance" in facts,

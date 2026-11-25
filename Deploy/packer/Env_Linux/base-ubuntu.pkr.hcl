@@ -12,6 +12,12 @@ name = "ubuntu"
   }
 
 
+  # What this template bakes in, if anything: see var.provision_scripts
+  provisioner "shell" {
+    execute_command = "echo 'ubuntu' | sudo -S bash -c '{{ .Vars }} {{ .Path }}'"
+    scripts         = [for script in var.provision_scripts : abspath("${path.root}/${script}")]
+  }
+
   # Cleaning
   provisioner "shell" {
     execute_command = "echo 'ubuntu' | sudo -S bash -c '{{ .Vars }} {{ .Path }}'"

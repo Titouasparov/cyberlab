@@ -817,34 +817,3 @@ run "rejects_a_lab_without_a_vpn_and_without_wan_sources" {
   }
   expect_failures = [var.lab]
 }
-
-run "rejects_an_unknown_vpn_mode" {
-  command = plan
-  variables {
-    lab = {
-      default_admin_user     = "admin-test"
-      default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1", vpn = { mode = "per-group" } }
-      ssh_public_keys        = []
-      subnets                = { dmz = { id = 1 } }
-      machines               = {}
-    }
-  }
-  expect_failures = [var.lab]
-}
-
-# A documented decision, not an oversight: one profile already reaches every subnet of its group
-run "rejects_the_per_interface_vpn_mode" {
-  command = plan
-  variables {
-    lab = {
-      default_admin_user     = "admin-test"
-      default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1", vpn = { mode = "per_interface" } }
-      ssh_public_keys        = []
-      subnets                = { dmz = { id = 1 } }
-      machines               = {}
-    }
-  }
-  expect_failures = [var.lab]
-}

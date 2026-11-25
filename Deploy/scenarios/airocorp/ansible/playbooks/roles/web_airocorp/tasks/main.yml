@@ -1,6 +1,11 @@
 ---
 # Airocorp web application (Laravel) behind Apache + mod_php, on Ubuntu (PHP 8.5 from the distribution).
 # The database is either a local MariaDB or the SQL Server of the lab: db_engine (mariadb or mssql)
+#
+# The ubuntu-web template already carries the runtimes this role needs (Apache, PHP and its
+# extensions, MariaDB, Composer, Node). Nothing here assumes it: every install is checked first and
+# done if it is missing, so a machine deployed from the plain ubuntu template works too -- it just
+# takes longer and needs the internet open. The template is an accelerator, this role is the truth
 - name: 1. Check the database engine
   ansible.builtin.assert:
     that: db_engine in ['mariadb', 'mssql']
@@ -104,37 +109,49 @@
   environment:
     COMPOSER_ALLOW_SUPERUSER: "1"
 
-- name: 13. Install Node.js 24 using NVM
+# The ubuntu-web template already carries a Node, so it is looked for before anything is fetched
+- name: 13. Look for a Node already installed
+  ansible.builtin.command: node --version
+  register: web_node
+  changed_when: false
+  failed_when: false
+
+- name: 14. Install Node using NVM, when the machine has none recent enough
   ansible.builtin.shell: |
     export NVM_DIR="/root/.nvm"
     [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
     nvm --version || (curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.8/install.sh | bash)
     . "$NVM_DIR/nvm.sh"
-    nvm install 24
-    nvm use 24
+    nvm install {{ web_node_nvm_version }}
+    nvm use {{ web_node_nvm_version }}
   args:
     executable: /bin/bash
     creates: /root/.nvm/versions/node
+  # The floor is what the build tools of the application need -- vite 8 wants 20.19+ or 22.12+ --
+  # not a version picked here: whatever the template carries is used as it is
+  when: web_node.rc != 0 or web_node.stdout | regex_replace('^v', '') is version(web_node_minimum, '<')
 
-- name: 14. Install Node dependencies and build frontend assets
+- name: 15. Install Node dependencies and build frontend assets
   ansible.builtin.shell: |
     export NVM_DIR="/root/.nvm"
-    [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-    nvm use 24
-    rm -rf node_modules package-lock.json
-    npm install
+    # Only when NVM provided the Node: with the one of the template it is already on PATH
+    # `|| true`: an NVM left by an earlier run may hold another version, and the Node of the
+    # template is on PATH anyway
+    [ -s "$NVM_DIR/nvm.sh" ] && { \. "$NVM_DIR/nvm.sh"; nvm use {{ web_node_nvm_version }} || true; }
+    # The lockfile is kept when the archive ships one, so two deployments build the same assets
+    if [ -f package-lock.json ]; then npm ci; else npm install; fi
     npm run build
   args:
     chdir: "{{ web_root }}"
     executable: /bin/bash
 
-- name: 15. Create directory for self-signed SSL certificates
+- name: 16. Create directory for self-signed SSL certificates
   ansible.builtin.file:
     path: "{{ ssl_dir }}"
     state: directory
     mode: '0755'
 
-- name: 16. Generate self-signed SSL certificate for Apache
+- name: 17. Generate self-signed SSL certificate for Apache
   ansible.builtin.command: >
     openssl req -x509 -newkey rsa:4096
     -keyout {{ ssl_dir }}/privkey.pem
@@ -144,7 +161,7 @@
   args:
     creates: "{{ ssl_dir }}/fullchain.pem"
 
-- name: 17. Deploy Airocorp vhost from template
+- name: 18. Deploy Airocorp vhost from template
   ansible.builtin.template:
     src: airocorp.conf.j2
     dest: "/etc/apache2/sites-available/{{ app_name }}.conf"
@@ -153,19 +170,19 @@
     mode: '0644'
   notify: Restart Apache
 
-- name: 18. Disable default site
+- name: 19. Disable default site
   ansible.builtin.command: a2dissite 000-default
   args:
     removes: /etc/apache2/sites-enabled/000-default.conf
   notify: Restart Apache
 
-- name: 19. Enable Airocorp site
+- name: 20. Enable Airocorp site
   ansible.builtin.command: "a2ensite {{ app_name }}"
   args:
     creates: "/etc/apache2/sites-enabled/{{ app_name }}.conf"
   notify: Restart Apache
 
-- name: 20. Look at the public/storage link
+- name: 21. Look at the public/storage link
   ansible.builtin.stat:
     path: "{{ web_root }}/public/storage"
     follow: false
@@ -174,7 +191,7 @@
 # A host deployed before public/storage was excluded still carries the link of the build machine
 # (/home/dev/airocorp/storage/app/public). It dangles here, and artisan storage:link fails on a path
 # that already exists, so the stale link goes first
-- name: 21. Remove a public/storage link that does not point into this deployment
+- name: 22. Remove a public/storage link that does not point into this deployment
   ansible.builtin.file:
     path: "{{ web_root }}/public/storage"
     state: absent
@@ -183,13 +200,13 @@
     - web_storage_link.stat.islnk
     - web_storage_link.stat.lnk_target != web_root ~ '/storage/app/public'
 
-- name: 22. Create Laravel storage symbolic link
+- name: 23. Create Laravel storage symbolic link
   ansible.builtin.command: php artisan storage:link
   args:
     chdir: "{{ web_root }}"
     creates: "{{ web_root }}/public/storage"
 
-- name: 23. Run database migrations and seeders
+- name: 24. Run database migrations and seeders
   ansible.builtin.command: php artisan migrate:fresh --seed --force
   args:
     chdir: "{{ web_root }}"

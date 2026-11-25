@@ -1,4 +1,6 @@
-template_name  = "template-vyos-router"
+# What every VyOS template shares: the interactive install sequence and the default account.
+# Stack it with a provider file and a template file, in this order:
+#   -var-file=vars/vyos/common -var-file=vars/vyos/vmware/common -var-file=vars/vyos/templates/router
 bios = "ovmf"
 
 

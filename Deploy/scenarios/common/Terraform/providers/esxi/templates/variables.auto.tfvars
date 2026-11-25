@@ -5,9 +5,10 @@ templates = {
     name = "template-vyos-router"
     ova  = "../../../../../../packer/Env_Linux/output/template-vyos-router/template-vyos-router.ova"
   }
-  ubuntu = {
-    name = "template-ubuntu-server"
-    ova  = "../../../../../../packer/Env_Linux/output/template-ubuntu-server/template-ubuntu-server.ova"
+  # Same base, with the runtimes of a family baked in: see packer/Env_Linux/scripts/ubuntu
+  ubuntu-web = {
+    name = "template-ubuntu-web"
+    ova  = "../../../../../../packer/Env_Linux/output/template-ubuntu-web/template-ubuntu-web.ova"
   }
   winserver2022 = {
     name = "tpl-win2022-server"

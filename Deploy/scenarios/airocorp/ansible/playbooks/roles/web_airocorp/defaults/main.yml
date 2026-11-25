@@ -23,3 +23,10 @@ web_backup_path: "{{ web_backup_dir }}/{{ app_name }}.tar.gz"
 web_backup_log: /var/log/{{ app_name }}-backup.log
 web_backup_user: "{{ flags_user_linux_owner }}"
 web_backup_sudo_binary: /usr/bin/vim
+
+# Lowest Node the frontend build accepts: vite 8 requires 20.19+ or 22.12+. The ubuntu-web template
+# carries the one of the distribution, and NVM is only used when that is older than this
+web_node_minimum: "22.12.0"
+# The one NVM installs when it has to, which must satisfy web_node_minimum
+web_node_nvm_version: "24"
+

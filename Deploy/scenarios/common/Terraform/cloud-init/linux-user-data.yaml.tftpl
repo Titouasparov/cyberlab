@@ -1,0 +1,23 @@
+#cloud-config
+hostname: ${hostname}
+ssh_pwauth: true
+users:
+  - name: ${admin_user}
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: false
+    ssh_authorized_keys: ${jsonencode(ssh_keys)}
+chpasswd:
+  expire: false
+  users:
+    - name: ${admin_user}
+      password: ${jsonencode(admin_password)}
+      type: text
+
+# Packer builds the template under an `ubuntu` account with a known password and passwordless sudo,
+# and cloud-init only ever *adds* users. Neutralising it here is what keeps it from being a way into
+# every Linux machine that no scenario wrote. runcmd runs once, on the first boot of the clone
+runcmd:
+  - [ rm, -f, /etc/sudoers.d/ubuntu ]
+  - [ userdel, --remove, ubuntu ]
