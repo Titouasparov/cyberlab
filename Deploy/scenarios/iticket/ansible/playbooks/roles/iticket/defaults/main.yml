@@ -1,0 +1,11 @@
+#SPDX-License-Identifier: MIT-0
+---
+# defaults file for iticket
+http_port: 8080
+https_port: 8043
+lab_db_port: 3311
+
+# Set true (e.g. -e iticket_reset_db=true) to tear each lab down WITH its volumes
+# before bringing it back up. Use it when secrets change between test runs so the
+# MySQL datadir is reinitialised. Leave false for normal deploys to keep the data.
+iticket_reset_db: false

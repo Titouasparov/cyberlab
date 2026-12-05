@@ -18,12 +18,16 @@ provider "esxi" {
   esxi_password = local.esxi.password
 }
 
-module "template" {
-  source   = "../../../modules/esxi/template"
-  for_each = var.templates
+resource "esxi_guest" "template" {
+  for_each       = var.templates
+  guest_name     = each.value.name
+  disk_store     = var.datastore
+  ovf_source     = abspath("${path.root}/${each.value.ova}")
+  boot_firmware  = "efi"
+  boot_disk_type = "thin"
+  power          = "off"
 
-  name      = each.value.name
-  ova_path  = abspath("${path.root}/${each.value.ova}")
-  datastore = var.datastore
-  network   = var.wan_network
+  network_interfaces {
+    virtual_network = var.wan_network
+  }
 }

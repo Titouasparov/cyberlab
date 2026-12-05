@@ -19,6 +19,6 @@ variable "datastore" {
 }
 
 variable "templates" {
-  description = "Template key used in lab.json => name of the VM imported on the ESXi"
+  description = "Template key used in lab.json => name of the template VM on the ESXi"
   type        = map(string)
 }

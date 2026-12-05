@@ -1,0 +1,18 @@
+---
+webapp_number: 3
+
+# iticket .env secrets (rendered into /home/iticket/app/.env by the role).
+# These are the real deployed credentials; the git leak (docker/labgit) exposes
+# this same set on purpose.
+iticket_secret_key: "447f9de607e3ae902aef9748b0d892edfe50ce2c745ec54e"
+iticket_database_port: 3306
+iticket_database_password: "JMId1IRIWqST90iJ8w"   # MySQL root password
+iticket_db_user: "iticket"
+iticket_db_password: "dMFLEEtVUr1GRpOV2y"
+iticket_db_name: "iticket"
+# Monitoring app: own schema in the same MySQL, reuses the ticketing DB account
+# on purpose (scenario step 6).
+iticket_mon_db_name: "iticket_monitoring"
+iticket_mon_db_user: "iticket"
+iticket_mon_db_password: "dMFLEEtVUr1GRpOV2y"
+iticket_monitoring_secret_key: "6c1efe890b9f60b58e87e6d73ddb7c470066a7fed3ef446b"

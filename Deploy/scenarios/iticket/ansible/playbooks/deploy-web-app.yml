@@ -1,0 +1,6 @@
+---
+- name: Deploy iticket web application in docker
+  hosts: web-iticket
+  become: true
+  roles:
+    - iticket

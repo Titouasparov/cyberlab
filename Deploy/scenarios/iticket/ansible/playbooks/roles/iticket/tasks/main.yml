@@ -1,0 +1,101 @@
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for iticket
+- name: Create the iticket user
+  ansible.builtin.user:
+    name: iticket
+    home: /home/iticket
+    shell: /bin/bash
+    create_home: true
+
+- name: Create the application directory
+  ansible.builtin.file:
+    path: /home/iticket/app
+    state: directory
+    owner: iticket
+    group: iticket
+    mode: "0755"
+
+- name: Copy project files to web server
+  copy:
+    src: "{{ role_path }}/files/iticket.tar.gz"
+    dest: "/home/iticket/app/iticket.tar.gz"
+    owner: root
+    group: root
+    mode: 0755
+
+- name: Extract project files
+  unarchive:
+    src: "/home/iticket/app/iticket.tar.gz"
+    dest: "/home/iticket/app/"
+    remote_src: yes
+    owner: root
+    group: root
+    mode: 0755
+
+
+- name: Copy the leaked git checkout archive
+  copy:
+    src: "{{ role_path }}/files/git_leaked.tar.gz"
+    dest: "/home/iticket/app/docker/git_leaked.tar.gz"
+    owner: root
+    group: root
+    mode: 0644
+
+- name: Extract the leaked checkout into docker/labgit (keeps its .git)
+  unarchive:
+    src: "/home/iticket/app/docker/git_leaked.tar.gz"
+    dest: "/home/iticket/app/docker/"
+    remote_src: yes
+    owner: root
+    group: root
+
+- name: Render the application .env from group_vars secrets
+  ansible.builtin.template:
+    src: dotenv.j2
+    dest: /home/iticket/app/.env
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Render env template for each lab
+  ansible.builtin.template:
+    src: env.j2
+    dest: "/home/iticket/app/docker/labs/lab{{ item }}.env"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ range(1, (webapp_number | int) + 1) |list }}"
+  loop_control:
+    label: "lab{{ item }}"
+
+
+- name: Tear each lab down with its volumes (reset requested)
+  community.docker.docker_compose_v2:
+    project_src: "/home/iticket/app/docker"
+    project_name: "iticket_lab{{ item }}"
+    env_files:
+      - "/home/iticket/app/docker/labs/lab{{ item }}.env"
+      - "/home/iticket/app/.env"
+    remove_orphans: true
+    remove_volumes: true
+    state: absent
+  loop: "{{ range(1, (webapp_number | int) + 1) |list }}"
+  loop_control:
+    label: "lab{{ item }}"
+  when: iticket_reset_db | bool
+
+- name: Run docker compose up for each lab
+  community.docker.docker_compose_v2:
+    project_src: "/home/iticket/app/docker"
+    project_name: "iticket_lab{{ item }}"
+    env_files:
+      - "/home/iticket/app/docker/labs/lab{{ item }}.env"
+      - "/home/iticket/app/.env"
+    remove_orphans: true
+    remove_volumes: true
+    build: "always"
+    state: present
+  loop: "{{ range(1, (webapp_number | int) + 1) |list }}"
+  loop_control:
+    label: "lab{{ item }}"

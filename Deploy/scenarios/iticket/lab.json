@@ -12,9 +12,6 @@
     "subnet_newbits": 4,
     "group_stride": 1
   },
-  "dns": [
-    "1.1.1.1"
-  ],
   "ssh_public_keys": [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO7ZFuqgbK1Do/2VjvydxQao/oTVz2hSN9GWIvpemIET cle-ansible"
   ],
@@ -33,7 +30,7 @@
       "id": 10,
       "count": 3,
       "os": "linux",
-      "template": "ubuntu-web",
+      "template": "ubuntu-docker",
       "admin_password": "2CAJ_q7mOvMmyRCv7==1qjBb",
       "memory": 2048,
       "interfaces": [
@@ -42,7 +39,7 @@
           "host": 10
         }
       ],
-      "role": "web"
+      "role": "web-iticket"
     }
   }
 }

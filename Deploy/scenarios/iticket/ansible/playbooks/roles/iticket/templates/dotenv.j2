@@ -1,0 +1,18 @@
+# Rendered by Ansible (role iticket) - do not edit by hand.
+
+# App
+SECRET_KEY={{ iticket_secret_key }}
+
+# MySQL (DATABASE_PASSWORD is the root password)
+DATABASE_PORT={{ iticket_database_port }}
+DATABASE_PASSWORD={{ iticket_database_password }}
+DB_USER={{ iticket_db_user }}
+DB_PASSWORD={{ iticket_db_password }}
+DB_NAME={{ iticket_db_name }}
+
+# Monitoring app: own schema in the same MySQL, own secret.
+# MON_DB_USER/MON_DB_PASSWORD reuse the ticketing DB account on purpose (scenario step 6).
+MON_DB_NAME={{ iticket_mon_db_name }}
+MON_DB_USER={{ iticket_mon_db_user }}
+MON_DB_PASSWORD={{ iticket_mon_db_password }}
+MONITORING_SECRET_KEY={{ iticket_monitoring_secret_key }}

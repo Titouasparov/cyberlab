@@ -63,7 +63,7 @@ module "vm" {
   memory   = each.value.memory
 
   gateway = each.value.gateway
-  dns     = local.lab.dns
+  dns     = module.topology.facts.dns
   nics = [
     for nic in each.value.nics : {
       network = local.network_names[nic.network]

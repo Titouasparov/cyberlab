@@ -41,9 +41,9 @@ variable "os" {
 }
 
 variable "firmware" {
-  type        = string
-  default     = "efi"
-  description = "Must match the bios of the Packer template: ovmf -> efi, seabios -> bios"
+  type    = string
+  default = "efi"
+  description = "Firmware of the clone. Must match the imported template (module esxi/template)"
 
   validation {
     condition     = contains(["efi", "bios"], var.firmware)

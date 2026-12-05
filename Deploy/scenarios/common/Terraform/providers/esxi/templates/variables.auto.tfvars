@@ -1,5 +1,6 @@
 datastore = "datastore1"
 
+
 templates = {
   vyos = {
     name = "template-vyos-router"
@@ -21,5 +22,9 @@ templates = {
   winserver2022-mssql = {
     name = "tpl-win2022-mssql"
     ova  = "../../../../../../packer/Env_Windows/output/tpl-win2022-mssql/tpl-win2022-mssql.ova"
+  }
+  ubuntu-docker = {
+    name = "tpl-ubuntu-docker"
+    ova  = "../../../../../../packer/Env_Linux/output/template-ubuntu-docker/template-ubuntu-docker.ova"
   }
 }

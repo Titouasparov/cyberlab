@@ -22,3 +22,8 @@ variable "templates" {
   description = "Template key used in lab.json => name of the VM imported on the ESXi"
   type        = map(string)
 }
+
+variable "wan_network" {
+  type    = string
+  default = "VM Network"
+}

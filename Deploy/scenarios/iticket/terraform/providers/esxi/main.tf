@@ -17,6 +17,7 @@ locals {
   esxi = var.esxi_hosts[terraform.workspace]
 }
 
+
 provider "esxi" {
   esxi_hostname = local.esxi.esxi_host
   esxi_username = local.esxi.username
