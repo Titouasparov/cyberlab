@@ -27,9 +27,12 @@ provider "esxi" {
 module "lab" {
   source = "../../../../common/Terraform/modules/esxi/lab"
 
+  scenario             = "iticket"
   scenario_dir         = "${path.root}/../../.."
   esxi                 = local.esxi
   datastore            = var.datastore
   templates            = var.templates
+  trunk_portgroup      = "iticket-trunk"
+  lab_vswitch          = "vSwitchITicket"
   border_wan_addresses = var.border_wan_addresses
 }

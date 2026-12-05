@@ -41,8 +41,8 @@ variable "os" {
 }
 
 variable "firmware" {
-  type    = string
-  default = "efi"
+  type        = string
+  default     = "efi"
   description = "Firmware of the clone. Must match the imported template (module esxi/template)"
 
   validation {

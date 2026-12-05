@@ -432,7 +432,7 @@ run "a_lab_without_a_subrouter_is_routed_by_the_border" {
     error_message = "Without a subrouter there is no router VM"
   }
   assert {
-    condition     = output.networks["bravo/dmz"].router_ip == "10.20.20.1" && output.facts.border.trunk["bravo/dmz"] == "10.20.20.1/24"
+    condition     = output.networks["bravo/dmz"].gateway == "10.20.20.1" && output.facts.border.trunk["bravo/dmz"] == "10.20.20.1/24"
     error_message = "The border must hold .1 of the subnet of each group"
   }
   assert {
@@ -541,7 +541,7 @@ run "the_scenario_owns_its_address_plan" {
   }
 
   assert {
-    condition     = output.networks["alpha/dmz"].cidr == "10.128.18.0/24" && output.networks["alpha/dmz"].router_ip == "10.128.18.1"
+    condition     = output.networks["alpha/dmz"].cidr == "10.128.18.0/24" && output.networks["alpha/dmz"].gateway == "10.128.18.1"
     error_message = "A custom address plan must drive the subnets"
   }
   assert {

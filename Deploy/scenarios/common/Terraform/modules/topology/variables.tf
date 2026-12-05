@@ -1,3 +1,9 @@
+variable "name_prefix" {
+  description = "Scenario name, used to namespace shared VMs (the border) when several scenarios run on one ESXi. Empty keeps the legacy \"border\" name (e.g. proxmox callers)"
+  type        = string
+  default     = ""
+}
+
 variable "groups" {
   description = "Student groups (groups.json). The id is fixed so that removing a group never renumbers the others"
   type = map(object({

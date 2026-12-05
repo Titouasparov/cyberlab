@@ -26,7 +26,7 @@ output "facts" {
       # the only way in, so the firewall of the border and of the routers both open it
       wan_allowed_sources = var.lab.border.wan_allowed_sources
       # the address it carries on each VLAN it routes. Key: <group>/<subnet>
-      trunk = local.border_addresses
+      trunk = local.border_trunk
     }
     # Router of each group: who reaches which subnet
     router = {

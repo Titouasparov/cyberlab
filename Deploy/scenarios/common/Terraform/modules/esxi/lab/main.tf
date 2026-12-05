@@ -31,8 +31,9 @@ locals {
 module "topology" {
   source = "../../topology"
 
-  lab    = local.lab
-  groups = local.groups
+  lab         = local.lab
+  groups      = local.groups
+  name_prefix = var.scenario
 }
 
 module "network" {

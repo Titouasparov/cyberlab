@@ -13,6 +13,18 @@ locals {
     )
   }
 
+  subnet_cidrs = merge([
+    for group_name, group in local.active_groups : {
+      for subnet_name, subnet in local.group_subnets[group_name] :
+      "${group_name}/${subnet_name}" => cidrsubnet(
+        local.group_ranges[group_name],
+        local.addressing.subnet_newbits,
+        subnet.id
+      )
+    }
+  ]...)
+
+
   # Key: <group>/<subnet>
   networks = merge([
     for group_name, group in local.active_groups : {
@@ -21,11 +33,16 @@ locals {
         subnet    = subnet_name
         subnet_id = subnet.id
         vlan      = group.id * 100 + subnet.id
-        cidr      = cidrsubnet(local.group_ranges[group_name], local.addressing.subnet_newbits, subnet.id)
-        # .1 of the subnet: the address of the VM that routes for this group — the group router, or
-        # the border itself without lab.subrouter. On a transit it is the router, whose own gateway
-        # is the border, on the last usable host of the transit (see border_ips)
-        router_ip   = cidrhost(cidrsubnet(local.group_ranges[group_name], local.addressing.subnet_newbits, subnet.id), 1)
+        cidr      = local.subnet_cidrs["${group_name}/${subnet_name}"]
+        # Default gateway of the hosts on this network. The network only says which address it is: the
+        # hosts that hold it (group router, border) declare it on their own NICs (vyos.tf).
+        # A transit only holds the group router, whose gateway is the border on the last usable host
+        # (-2: -1 is the broadcast). Everywhere else it is .1: the group router, or the border itself
+        # without lab.subrouter
+        gateway = cidrhost(
+          local.subnet_cidrs["${group_name}/${subnet_name}"],
+          var.lab.subrouter && subnet_name == "transit" ? -2 : 1
+        )
         group_range = local.group_ranges[group_name]
         dhcp        = subnet.dhcp
         management  = subnet.management
@@ -34,18 +51,4 @@ locals {
       }
     }
   ]...)
-
-  # "10.10.30.1/24": address a group router carries on each of its networks
-  router_addresses = { for key, network in local.networks : key => "${network.router_ip}/${split("/", network.cidr)[1]}" }
-
-  # Address the border carries on each network it routes: the last usable host of the transit when
-  # the groups have their own router (-2: -1 is the broadcast), .1 of every subnet when the border is
-  # the gateway itself. The keys are exactly the VLANs the border trunk carries
-  border_ips = {
-    for key, network in local.networks : key => cidrhost(network.cidr, var.lab.subrouter ? -2 : 1)
-    if !var.lab.subrouter || network.subnet == "transit"
-  }
-  border_addresses = {
-    for key, ip in local.border_ips : key => "${ip}/${split("/", local.networks[key].cidr)[1]}"
-  }
 }

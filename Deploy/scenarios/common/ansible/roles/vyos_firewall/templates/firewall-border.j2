@@ -39,13 +39,18 @@ set firewall group address-group LAB_INSTALLERS address {{ address }}
 {% endif %}
 
 set firewall ipv4 name LAB-TO-WAN default-action accept
+{% if not lab_vpn_enabled and vyos_wan_allowed_sources %}
+set firewall ipv4 name LAB-TO-WAN rule 4 action accept
+set firewall ipv4 name LAB-TO-WAN rule 4 description 'No VPN: machines reach the allowed WAN sources'
+set firewall ipv4 name LAB-TO-WAN rule 4 destination group network-group WAN_ALLOWED
+{% endif %}
 set firewall ipv4 name LAB-TO-WAN rule 5 action drop
 set firewall ipv4 name LAB-TO-WAN rule 5 description 'No access to the local networks of the host'
 set firewall ipv4 name LAB-TO-WAN rule 5 destination group network-group PRIVATE
 {% if flat_zones %}
 set firewall ipv4 name FLAT-TO-WAN default-action drop
-set firewall ipv4 name FLAT-TO-WAN rule 5 action drop
-set firewall ipv4 name FLAT-TO-WAN rule 5 description 'No access to the local networks of the host'
+set firewall ipv4 name FLAT-TO-WAN rule 5 action accept
+set firewall ipv4 name FLAT-TO-WAN rule 5 description 'VM can reach the host network'
 set firewall ipv4 name FLAT-TO-WAN rule 5 destination group network-group PRIVATE
 set firewall ipv4 name FLAT-TO-WAN rule 10 action accept
 set firewall ipv4 name FLAT-TO-WAN rule 10 description 'Internet during the deployment'

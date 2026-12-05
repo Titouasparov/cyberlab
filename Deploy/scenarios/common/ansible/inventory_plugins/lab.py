@@ -219,8 +219,9 @@ class InventoryModule(BaseInventoryPlugin):
                 },
             },
             # the subnets the border routes itself are directly connected: nothing to route
+            # next hop: the address the router of the group holds on its transit (its first NIC)
             "vyos_static_routes": [
-                {"prefix": net["group_range"], "next_hop": net["router_ip"]}
+                {"prefix": net["group_range"], "next_hop": self.ip(facts["vms"][f"{net['group']}/router"]["nics"][0]["address"])}
                 for net in transits
             ],
             "vyos_nat_sources": facts["firewall"].get("nat_sources", NAT_SOURCES),
@@ -258,6 +259,7 @@ class InventoryModule(BaseInventoryPlugin):
         vif = {
             "name": net["group"] if net["subnet"] == "transit" else f"{net['group']}-{net['subnet']}",
             "vlan_id": net["vlan"],
+            # the address the border declares on this VLAN (with its prefix: the VIF takes a CIDR)
             "address": facts["border"]["trunk"][f"{net['group']}/{net['subnet']}"],
             "subnet": net["cidr"],
         }

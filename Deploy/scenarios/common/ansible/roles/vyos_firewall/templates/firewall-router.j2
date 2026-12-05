@@ -33,6 +33,12 @@ set firewall ipv4 name ANY-TO-TRANSIT rule 10 action accept
 set firewall ipv4 name ANY-TO-TRANSIT rule 10 description 'Allows machines to reach the vpn subnet'
 set firewall ipv4 name ANY-TO-TRANSIT rule 10 destination group network-group VPN_STUDENTS
 {% endif %}
+{% if not lab_vpn_enabled and vyos_wan_allowed_sources %}
+
+set firewall ipv4 name ANY-TO-TRANSIT rule 15 action accept
+set firewall ipv4 name ANY-TO-TRANSIT rule 15 description 'No VPN: machines reach the allowed WAN sources'
+set firewall ipv4 name ANY-TO-TRANSIT rule 15 destination group network-group WAN_ALLOWED
+{% endif %}
 
 set firewall ipv4 name TRANSIT-TO-ADMIN default-action drop
 {% if lab_vpn_enabled %}

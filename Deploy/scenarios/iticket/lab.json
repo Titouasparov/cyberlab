@@ -1,6 +1,6 @@
 {
   "border": {
-    "wan_address": "192.168.1.50/24",
+    "wan_address": "192.168.1.51/24",
     "wan_gateway": "192.168.1.254",
     "memory": 2048
   },
@@ -28,7 +28,7 @@
   "machines": {
     "web": {
       "id": 10,
-      "count": 3,
+      "count": 2,
       "os": "linux",
       "template": "ubuntu-docker",
       "admin_password": "2CAJ_q7mOvMmyRCv7==1qjBb",

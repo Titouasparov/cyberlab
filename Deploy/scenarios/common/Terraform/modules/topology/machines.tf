@@ -32,7 +32,7 @@ locals {
         cpus           = machine.cpus
         memory         = machine.memory
         vm_id          = 10000 + group.id * 100 + machine.id
-        gateway        = local.networks["${group_name}/${machine.interfaces[0].subnet}"].router_ip
+        gateway        = local.networks["${group_name}/${machine.interfaces[0].subnet}"].gateway
         nics = [
           for index, nic in machine.interfaces : {
             network = "${group_name}/${nic.subnet}"

@@ -3,6 +3,11 @@ variable "scenario_dir" {
   type        = string
 }
 
+variable "scenario" {
+  description = "Short scenario name (airocorp, iticket, ...). Namespaces the border VM on a shared ESXi"
+  type        = string
+}
+
 variable "esxi" {
   description = "The hypervisor to act on: the entry of esxi_hosts the root selected with its workspace"
   type = object({
