@@ -87,7 +87,7 @@ Packer build, specialised by the var files it is given. They stack in three laye
 providers: the OS, the build machine, then the template itself. The `vars/README.md` of each
 environment says what belongs to each layer, and adding a template is one file in its `templates/`.
 
-`template-ubuntu-web` and `template-ubuntu-docker` are that base with the runtimes of a family baked
+`tpl-ubuntu-web` and `tpl-ubuntu-docker` are that base with the runtimes of a family baked
 in: Apache, PHP and its extensions, MariaDB, Composer and Node for the first, the Docker engine, its
 pre-pulled images and Python for the second, from the scripts of `packer/Env_Linux/scripts/ubuntu`.
 

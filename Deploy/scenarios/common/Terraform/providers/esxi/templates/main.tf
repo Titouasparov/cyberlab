@@ -22,7 +22,7 @@ resource "esxi_guest" "template" {
   for_each       = var.templates
   guest_name     = each.value.name
   disk_store     = var.datastore
-  ovf_source     = abspath("${path.root}/${each.value.ova}")
+  ovf_source     = each.value.ova
   boot_firmware  = "efi"
   boot_disk_type = "thin"
   power          = "off"

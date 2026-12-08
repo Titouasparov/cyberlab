@@ -1,4 +1,4 @@
-template_name  = "template-ubuntu-web"
+template_name  = "tpl-ubuntu-web"
 template_index = 1
 
 # The runtimes baked in: see packer/Env_Linux/scripts/ubuntu
