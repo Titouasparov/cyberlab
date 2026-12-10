@@ -17,7 +17,7 @@ templates = {
   }
   winEnterprise = {
     name = "tpl-win2022-enterprise"
-    ova  = "/home/dev/cyberlab/Deploy/packer/Env_Windows/output/wk-win/wk-win.ova"
+    ova  = "/home/dev/cyberlab/Deploy/packer/Env_Windows/output/tpl-win2022-enterprise/tpl-win2022-enterprise.ova"
   }
   winserver2022-mssql = {
     name = "tpl-win2022-mssql"

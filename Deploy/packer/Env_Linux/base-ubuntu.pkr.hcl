@@ -44,4 +44,10 @@ name = "ubuntu"
       "sync"
     ]
   }
+
+  # VMware: drop all files except the OVA in the output directory
+  post-processor "shell-local" {
+    only   = ["vmware-iso.base-linux"]
+    inline = ["find '${path.root}/output/${var.template_name}' -mindepth 1 -maxdepth 1 ! -name '*.ova' -exec rm -rf {} +"]
+  }
 }
