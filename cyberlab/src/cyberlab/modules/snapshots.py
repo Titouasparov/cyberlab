@@ -21,6 +21,8 @@ import paramiko
 
 DEFAULT_NAME = "base"
 DEFAULT_DESCRIPTION = "Lab deployed and configured, reset point"
+# Windows can install updates on its way down: leave it time before giving up
+SHUTDOWN_TIMEOUT = 900
 
 
 def setup_parser(parser):
@@ -42,8 +44,8 @@ def setup_parser(parser):
     common.add_argument(
         "--secrets",
         dest="secrets",
-        required=True,
-        help="JSON of the decrypted secrets: sops --output-type json -d secrets.enc.yaml",
+        default=None,
+        help="JSON of the decrypted secrets: sops --output-type json -d secrets.enc.yaml (required)",
     )
     common.add_argument(
         "--name",
@@ -83,6 +85,12 @@ def setup_parser(parser):
         dest="allow_running",
         action="store_true",
         help="Snapshot the VMs that are powered on without their RAM. Their disks are only crash consistent",
+    )
+    create.add_argument(
+        "--shutdown",
+        dest="shutdown",
+        action="store_true",
+        help="Shut the running VMs down from their guest, snapshot them, then start them again",
     )
 
     actions.add_parser("list", parents=[common], help="Show the snapshots of each VM")
@@ -170,6 +178,13 @@ class EsxiProvider:
     def poweredOn(self, name):
         state = self.command(f"vim-cmd vmsvc/power.getstate {self.current_vms[name]['vm_id']}")
         return "Powered on" in state
+
+    def shutdown(self, name):
+        # Through VMware Tools, so the guest stops its services, unlike power.off
+        self.command(f"vim-cmd vmsvc/power.shutdown {self.current_vms[name]['vm_id']}")
+
+    def powerOn(self, name):
+        self.command(f"vim-cmd vmsvc/power.on {self.current_vms[name]['vm_id']}")
 
     def createSnapshot(self, name, snapshot, description, memory):
         if snapshot in self.currentSnapshots.get(name, {}):
@@ -268,6 +283,14 @@ class ProxmoxProvider:
     def poweredOn(self, name):
         return self.request(f"/{self.current_vms[name]['vm_id']}/status/current")["status"] == "running"
 
+    def shutdown(self, name):
+        # ACPI, or the guest agent when there is one, so the guest stops its services, unlike stop.
+        # The task is not awaited: the VMs go down together and their state is polled
+        self.request(f"/{self.current_vms[name]['vm_id']}/status/shutdown", method="POST")
+
+    def powerOn(self, name):
+        self.waitTask(self.request(f"/{self.current_vms[name]['vm_id']}/status/start", method="POST"))
+
     def createSnapshot(self, name, snapshot, description, memory):
         if snapshot in self.currentSnapshots.get(name, {}):
             return False
@@ -305,7 +328,31 @@ def shell_quote(value):
     return "'" + str(value).replace("'", "'\"'\"'") + "'"
 
 
-def provider_of(args, secrets):
+def shut_down(provider, names, timeout=None):
+    """Asks every VM to shut down, then waits until none is powered on."""
+    timeout = SHUTDOWN_TIMEOUT if timeout is None else timeout
+    for name in names:
+        print(f"  {name:<24} shutting down")
+        provider.shutdown(name)
+    deadline = time.monotonic() + timeout
+    while True:
+        names = [name for name in names if provider.poweredOn(name)]
+        if not names:
+            return
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"still powered on after {timeout}s: {', '.join(names)}")
+        time.sleep(5)
+
+
+def power_on(provider, names):
+    """Starts again the VMs that were shut down, those that already are left alone."""
+    for name in names:
+        if not provider.poweredOn(name):
+            provider.powerOn(name)
+            print(f"  {name:<24} started")
+
+
+def provider_of(args, secrets, workspace=None):
     """The provider named on the command line, built from the decrypted secrets."""
     if args.provider == "esxi":
         hosts = secrets.get("esxi_hosts")
@@ -314,7 +361,7 @@ def provider_of(args, secrets):
             esxi = secrets["esxi"]
         else:
             # Same key as the Terraform workspace, so the snapshots follow the lab that was applied
-            workspace = os.environ.get("TF_WORKSPACE")
+            workspace = workspace or os.environ.get("TF_WORKSPACE")
             if workspace is None and len(hosts) == 1:
                 workspace = next(iter(hosts))
             if workspace not in hosts:
@@ -324,8 +371,10 @@ def provider_of(args, secrets):
             esxi = hosts[workspace]
         return EsxiProvider(esxi["esxi_host"], esxi["username"], esxi["password"])
     proxmox = secrets["proxmox"]
+    # Terraform's url has no /api2/json: the API is below it
+    api_url = proxmox.get("api_url") or proxmox["url"].rstrip("/") + "/api2/json"
     return ProxmoxProvider(
-        proxmox["api_url"], proxmox["token_id"], proxmox["token"], proxmox["node_name"]
+        api_url, proxmox["token_id"], proxmox["token"], proxmox["node_name"]
     )
 
 
@@ -345,17 +394,24 @@ def targets_of(args, facts):
     return sorted(selected, key=lambda vm: vm["name"])
 
 
-def run(args):
-    raw_facts = sys.stdin.read() if args.facts == "-" else Path(args.facts).read_text()
-    facts = json.loads(raw_facts)
-    secrets = json.loads(Path(args.secrets).read_text())
+def run(args, facts=None, secrets=None, workspace=None):
+    """facts and secrets are read from --facts and --secrets when not given (cyberlab deploy gives them)."""
+    if facts is None:
+        raw_facts = sys.stdin.read() if args.facts == "-" else Path(args.facts).read_text()
+        facts = json.loads(raw_facts)
+    if secrets is None:
+        if args.secrets is None:
+            print("Error: --secrets is required", file=sys.stderr)
+            sys.exit(1)
+        secrets = json.loads(Path(args.secrets).read_text())
 
     targets = targets_of(args, facts)
     if not targets:
         print("Error: no VM selected, check --group against groups.json", file=sys.stderr)
         sys.exit(1)
 
-    provider = provider_of(args, secrets)
+    provider = provider_of(args, secrets, workspace)
+    stopped = []
     try:
         provider.getCurrentSnapshots()
         missing = [vm["name"] for vm in targets if vm["name"] not in provider.current_vms]
@@ -371,14 +427,24 @@ def run(args):
 
         if args.action == "create":
             # A snapshot of a running VM without its RAM is only crash consistent: SQL Server and the
-            # DC then recover at the next boot, which is not the clean reset point we want
-            running = [vm["name"] for vm in targets if provider.poweredOn(vm["name"])]
-            if running and not args.memory and not args.allow_running:
+            # DC then recover at the next boot, which is not the clean reset point we want.
+            # A VM that already holds the snapshot is left as it is, running or not
+            running = [
+                vm["name"]
+                for vm in targets
+                if args.name not in provider.currentSnapshots.get(vm["name"], {})
+                and provider.poweredOn(vm["name"])
+            ]
+            if running and args.shutdown and not args.memory:
+                # Remembered before waiting: a VM that does go down is started again even on a timeout
+                stopped = running
+                shut_down(provider, running)
+            elif running and not args.memory and not args.allow_running:
                 print(
                     "Error: these VMs are powered on, so their disks would only be crash consistent:\n"
                     f"  {', '.join(running)}\n"
-                    "Power the lab off for a clean reset point, or pass --memory to keep their RAM, "
-                    "or --allow-running to take it anyway.",
+                    "Power the lab off for a clean reset point, or pass --shutdown to do it here, "
+                    "--memory to keep their RAM, or --allow-running to take it anyway.",
                     file=sys.stderr,
                 )
                 sys.exit(1)
@@ -393,7 +459,14 @@ def run(args):
                 changed = provider.revertSnapshot(vm["name"], args.name)
             else:
                 changed = provider.deleteSnapshot(vm["name"], args.name)
-            print(f"  {vm['name']:<24} {'ok' if changed else 'nothing to do'}")
+            if changed:
+                status = "ok"
+            elif args.action == "create":
+                # Never replaced: delete it first to take it again
+                status = "already there, kept"
+            else:
+                status = "nothing to do"
+            print(f"  {vm['name']:<24} {status}")
             if changed:
                 done.append(vm["name"])
 
@@ -404,4 +477,8 @@ def run(args):
                 "off: start it from the host or the hypervisor UI."
             )
     finally:
-        provider.close()
+        try:
+            if stopped:
+                power_on(provider, stopped)
+        finally:
+            provider.close()

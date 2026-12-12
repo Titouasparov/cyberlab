@@ -78,41 +78,89 @@ def ask(fields) -> dict:
     return values
 
 
-def age_recipient(age_key: Path | None) -> str:
-    """Public key the new file is encrypted to: the one of the key sops decrypts with."""
-    key_file = age_key or os.environ.get("SOPS_AGE_KEY_FILE")
-    if not key_file:
-        config = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
-        key_file = config / "sops" / "age" / "keys.txt"
-    key_file = Path(key_file)
+# sops reads the type of the file from its extension: the file is written in that same type
+OUTPUT_TYPES = {".yaml": "yaml", ".yml": "yaml", ".json": "json"}
+
+
+def age_key_file(age_key: Path | None) -> Path:
+    """Where sops looks for the private key: --key, SOPS_AGE_KEY_FILE, then its default on Linux."""
+    if age_key:
+        return Path(age_key)
+    if os.environ.get("SOPS_AGE_KEY_FILE"):
+        return Path(os.environ["SOPS_AGE_KEY_FILE"])
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return config / "sops" / "age" / "keys.txt"
+
+
+def public_key(private_key_source: Path | None = None, private_key: str | None = None) -> str:
+    """age1... of a private key, read from a file or given as text (SOPS_AGE_KEY)."""
+    args = ["age-keygen", "-y"] + ([str(private_key_source)] if private_key_source else [])
+    result = subprocess.run(args, input=private_key, capture_output=True, text=True)
+    if result.returncode != 0 or not result.stdout.strip():
+        raise ValueError(f"not a valid age key: {result.stderr.strip() or private_key_source}")
+    return result.stdout.strip().splitlines()[0]
+
+
+def own_recipient(age_key: Path | None, dry_run: bool) -> str | None:
+    """Public key of the age key you decrypt with, created when you have none.
+
+    A new file is encrypted to the one who deploys: encrypted to anybody else, the decryption
+    that follows for Terraform would fail and the secrets just typed would be lost.
+    """
+    if not age_key and os.environ.get("SOPS_AGE_KEY"):
+        return public_key(private_key=os.environ["SOPS_AGE_KEY"])
+
+    key_file = age_key_file(age_key)
     if key_file.exists():
-        result = subprocess.run(["age-keygen", "-y", str(key_file)], capture_output=True, text=True)
-        if result.returncode == 0 and result.stdout.strip():
-            return result.stdout.strip().splitlines()[0]
-    recipient = input(f"No age key in {key_file}. Public key (age1...) to encrypt to: ").strip()
-    if not recipient.startswith("age1"):
-        raise ValueError("not an age public key")
+        return public_key(key_file)
+    if age_key:
+        # A path given on purpose that does not exist is a typo, not a request for a new key
+        raise ValueError(f"age key {key_file} does not exist")
+    if dry_run:
+        print(f"  (dry-run) would offer to create an age key in {key_file}")
+        return None
+
+    answer = input(f"No age key found. Create one in {key_file}? [y/N] ").strip().lower()
+    if answer not in ("y", "yes"):
+        raise ValueError("no age key to encrypt the secrets with")
+    key_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # age-keygen writes the file with mode 600 and never overwrites an existing one
+    result = subprocess.run(["age-keygen", "-o", str(key_file)], capture_output=True, text=True)
+    if result.returncode != 0:
+        raise ValueError(f"age-keygen failed: {result.stderr.strip()}")
+    key_file.chmod(0o600)
+    recipient = public_key(key_file)
+    print(f"  created {key_file}, public key {recipient}")
+    print("  Back this file up: without it the secrets can never be decrypted again")
     return recipient
 
 
 def ensure_secrets(secrets_path: Path, provider: str, workspace: str, age_key: Path | None, dry_run: bool):
     """Asks the secrets of the provider that the file lacks, and stores them encrypted."""
-    secrets = json.loads(decrypt(secrets_path, age_key)) if secrets_path.exists() else {}
+    output_type = OUTPUT_TYPES.get(secrets_path.suffix)
+    if output_type is None:
+        raise ValueError(f"{secrets_path}: the secrets file must end in .yaml, .yml or .json")
+
+    exists = secrets_path.exists()
+    secrets = json.loads(decrypt(secrets_path, age_key)) if exists else {}
     keys, entry, missing = missing_fields(secrets, provider, workspace)
     if not missing:
         return
 
     where = ".".join(keys)
+    if not dry_run and not sys.stdin.isatty():
+        raise ValueError(f"{secrets_path} lacks {where} ({', '.join(missing)}) and there is no terminal to ask")
+
+    # Settled before asking anything: no secret is typed for a file that could not be written
+    recipient = None if exists else own_recipient(age_key, dry_run)
     if dry_run:
         print(f"  (dry-run) would ask {where}: {', '.join(missing)}")
         return
-    if not sys.stdin.isatty():
-        raise ValueError(f"{secrets_path} lacks {where} ({', '.join(missing)}) and there is no terminal to ask")
 
     print(f"Secrets missing in {secrets_path}: {where}")
     entry = {**entry, **ask(missing)}
 
-    if secrets_path.exists():
+    if exists:
         # Only this entry changes; the value goes through stdin, never through the process list
         index = "".join(f'["{key}"]' for key in keys)
         sops(["set", "--value-stdin", str(secrets_path), index], age_key, stdin=json.dumps(entry).encode())
@@ -120,10 +168,11 @@ def ensure_secrets(secrets_path: Path, provider: str, workspace: str, age_key: P
         document = entry
         for key in reversed(keys):
             document = {key: document}
+        # Encrypting takes the public key only: no private key is needed here
         encrypted = sops(
-            ["encrypt", "--age", age_recipient(age_key), "--filename-override", str(secrets_path),
-             "--input-type", "json", "--output-type", "yaml"],
-            age_key,
+            ["encrypt", "--age", recipient, "--filename-override", str(secrets_path),
+             "--input-type", "json", "--output-type", output_type],
+            None,
             stdin=json.dumps(document).encode(),
         )
         secrets_path.parent.mkdir(parents=True, exist_ok=True)

@@ -4,6 +4,8 @@ A scenario is described by its own files, never by code here:
 - scenarios/<name>/terraform/providers/<provider>/  the providers it can be deployed on
 - scenarios/<name>/ansible/playbooks/site.yaml      what configures its machines
 - scenarios/<name>/ansible/playbooks/flags.yaml     present when it hands out flags
+
+The last step, snapshot, shuts the lab down, takes the `base` reset point of every VM and starts it again.
 """
 
 import argparse
@@ -16,11 +18,13 @@ import shutil
 import subprocess
 import sys
 
-from cyberlab.modules import flags, lab_vpn
-from cyberlab.modules.deploy.providers import Provider
-from cyberlab.modules.deploy.secrets import decrypted_var_file, ensure_secrets
+import paramiko
 
-STEPS = ("terraform", "vpn", "network", "admin-vpn", "flags", "playbooks")
+from cyberlab.modules import flags, lab_vpn, snapshots
+from cyberlab.modules.deploy.providers import Provider
+from cyberlab.modules.deploy.secrets import decrypt, decrypted_var_file, ensure_secrets
+
+STEPS = ("terraform", "vpn", "network", "admin-vpn", "flags", "playbooks", "snapshot")
 
 ADMIN_INTERFACE = "lab-admin"
 
@@ -111,8 +115,17 @@ class Deployment:
     def vpn_enabled(self) -> bool:
         return bool((self.facts().get("vpn") or {}).get("enabled"))
 
+    def ensure_secrets(self):
+        """Missing secrets of this provider are asked once and stored encrypted."""
+        try:
+            ensure_secrets(self.secrets, self.provider.name, self.workspace(), self.age_key, self.dry_run)
+        except ValueError as e:
+            raise StepError(str(e))
+
     def missing_tools(self, steps) -> list[str]:
         needed = {"terraform"}
+        if "snapshot" in steps:
+            needed.add("sops")
         if "terraform" in steps:
             needed.add("sops")
             if not self.secrets.exists():
@@ -126,11 +139,7 @@ class Deployment:
     # --- steps
 
     def step_terraform(self):
-        # Missing secrets of this provider are asked once and stored encrypted
-        try:
-            ensure_secrets(self.secrets, self.provider.name, self.workspace(), self.age_key, self.dry_run)
-        except ValueError as e:
-            raise StepError(str(e))
+        self.ensure_secrets()
         # A dry-run never writes the decrypted secrets to disk
         secrets = nullcontext("<decrypted secrets>") if self.dry_run else decrypted_var_file(self.secrets, self.age_key)
         with secrets as var_file:
@@ -179,6 +188,23 @@ class Deployment:
 
     def step_playbooks(self):
         self.playbook(self.scenario_dir / "ansible" / "playbooks" / "site.yaml", self.extra_vars)
+
+    def step_snapshot(self):
+        argv = ["create", "--provider", self.provider.name, "--name", snapshots.DEFAULT_NAME, "--shutdown"]
+        if self.dry_run:
+            print(f"  (dry-run) cyberlab snapshots {shlex.join(argv)}")
+            return
+        self.ensure_secrets()
+        # Decrypted in memory only: the snapshots module takes the dict, no file is written
+        secrets = json.loads(decrypt(self.secrets, self.age_key))
+        try:
+            snapshots.run(module_args(snapshots, argv), facts=self.facts(), secrets=secrets,
+                          workspace=self.workspace())
+        except SystemExit as e:
+            # The module already printed why, unless the message is the exit code itself
+            raise StepError(e.code if isinstance(e.code, str) else "no snapshot taken")
+        except (RuntimeError, OSError, paramiko.SSHException) as e:
+            raise StepError(str(e))
 
     # --- driver
 
