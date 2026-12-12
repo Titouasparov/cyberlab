@@ -1,6 +1,6 @@
 datastore = "datastore1"
 
-template_dir_path = "/home/dev/cyberlab/Deploy/packer/output"
+template_dir_path = "/mnt/hgfs/output"
 
 
 templates = {
