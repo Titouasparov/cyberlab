@@ -17,10 +17,15 @@ variable "wan_network" {
   default = "VM Network"
 }
 
+variable "template_dir_path" {
+  description = "Path to the directory containing the Packer templates"
+  type        = string
+}
+
 variable "templates" {
   description = "Template key used in lab.json => VM name on the ESXi and OVA built by packer, relative to this stack"
   type = map(object({
     name = string
-    ova  = string
+    ova  = optional(string)
   }))
 }

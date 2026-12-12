@@ -112,7 +112,7 @@ source "proxmox-iso" "base-windows" {
 # ---------------------------------------------------------------------------
 source "vmware-iso" "base-windows" {
   vm_name          = var.template_name
-  output_directory = "${path.root}/output/${var.template_name}"
+  output_directory = local.output_dir
   headless         = var.headless
   format           = "ova"
 

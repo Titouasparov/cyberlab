@@ -161,3 +161,13 @@ variable "template_index" {
   type    = number
   default = 0
 }
+
+# Output root (override with -var output_root=/path)
+variable "output_root" {
+  type    = string
+  default = null
+}
+
+locals {
+  output_dir = "${coalesce(var.output_root, "${path.root}/../output")}/${var.template_name}"
+}

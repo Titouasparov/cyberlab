@@ -10,6 +10,10 @@ terraform {
 # Same workspaces as the lab roots: the templates have to be imported on each host
 locals {
   esxi = var.esxi_hosts[terraform.workspace]
+  templates = { for k, v in var.templates : k => {
+    name = v.name
+    ova = coalesce(v.ova, "${var.template_dir_path}/${v.name}/${v.name}.ova")
+  }}
 }
 
 provider "esxi" {
@@ -19,7 +23,7 @@ provider "esxi" {
 }
 
 resource "esxi_guest" "template" {
-  for_each       = var.templates
+  for_each       = local.templates
   guest_name     = each.value.name
   disk_store     = var.datastore
   ovf_source     = each.value.ova
