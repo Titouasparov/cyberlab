@@ -7,10 +7,10 @@ Run every command from `Deploy/`. The secrets are decrypted to a temporary file 
 A lab is described in `scenarios/<name>/` (see [scenarios/README.md](scenarios/README.md)). Choose the scenario and the hypervisor once per shell:
 
 ```bash
-export SCENARIO=airocorp AIROCORP_PROVIDER=proxmox TF_WORKSPACE=esxi1
+export SCENARIO=airocorp LAB_PROVIDER=proxmox TF_WORKSPACE=esxi1
 ```
 
-`SCENARIO` only drives the Ansible paths: Terraform takes the scenario from the directory its root lives in. `TF_WORKSPACE` names the ESXi to act on: each host is a Terraform workspace, and the credentials of `esxi_hosts` in `secrets.enc.yaml` are read with that key, so the state of one host can never be applied against another. It overrides `terraform workspace select`, and the `cyberlab` commands read it too. `AIROCORP_PROVIDER` (`proxmox` or `esxi`, `esxi` by default) tells the Ansible inventory which Terraform root to read (see [Ansible inventory](#ansible-inventory)).
+`SCENARIO` only drives the Ansible paths: Terraform takes the scenario from the directory its root lives in. `TF_WORKSPACE` names the ESXi to act on: each host is a Terraform workspace, and the credentials of `esxi_hosts` in `secrets.enc.yaml` are read with that key, so the state of one host can never be applied against another. It overrides `terraform workspace select`, and the `cyberlab` commands read it too. `LAB_PROVIDER` (`proxmox` or `esxi`, `esxi` by default) tells the Ansible inventory which Terraform root to read (see [Ansible inventory](#ansible-inventory)).
 
 | Step | Tool | Proxmox | VMware |
 |---|---|---|---|
@@ -43,6 +43,23 @@ VMware:
 - One workspace per host, in the lab root and in the templates root: `terraform -chdir=<root> workspace new esxi2`. Add the host under `esxi_hosts` in the secrets, and its `border_wan_addresses` entry in the lab root when both borders share a LAN
 - `ovftool` and an `ssh` client on the machine running Terraform
 - Set `datastore` in `scenarios/$SCENARIO/terraform/providers/esxi/variables.auto.tfvars` and in `scenarios/common/Terraform/providers/esxi/templates/variables.auto.tfvars`
+
+## Automated deployment
+
+Once the [templates](#2---templates) exist, `cyberlab deploy` chains the steps below for any scenario:
+Terraform (network and VMs), [VPN profiles](#vpn-profiles), [vyos](#vyos), [Admin VPN](#admin-vpn),
+[flags answer key](#flags-answer-key), then `scenarios/$SCENARIO/ansible/playbooks/site.yaml`.
+
+```bash
+uv run --project ../cyberlab cyberlab deploy --scenario $SCENARIO --provider esxi --workspace esxi1
+```
+
+- `--dry-run` prints the commands without running anything, and never writes the decrypted secrets to disk
+- Secrets the provider needs and `secrets.enc.yaml` lacks (`esxi_hosts.<workspace>`, `proxmox`) are asked, passwords hidden, and stored encrypted: the file is created with your age key when it does not exist, otherwise only that entry is added (`sops set`)
+- `--from <step>` resumes after a failure, `--only <step>` runs one step (`terraform`, `vpn`, `network`, `admin-vpn`, `flags`, `playbooks`)
+- `-e var=value` is passed to `site.yaml`, e.g. `-e iticket_reset_db=true`
+- It asks before `terraform apply` (`-y` to skip) and uses `sudo` for the admin VPN
+- A scenario needs nothing in the Python code: `terraform/providers/<provider>/` says where it can be deployed, `ansible/playbooks/site.yaml` configures its machines, and the flags step runs only when `ansible/playbooks/flags.yaml` exists
 
 ## 1 - Network
 
@@ -226,7 +243,7 @@ Same steps on both hypervisors.
 
 Nothing to generate: the `lab` inventory plugin (`scenarios/common/ansible/inventory_plugins/lab.py`, enabled by `scenarios/$SCENARIO/ansible/inventory/tf_inventory.yaml`) runs `terraform output -json` in `scenarios/$SCENARIO/terraform/providers/<provider>` each time Ansible starts (in its `*-vms` root when the provider has several, as on Proxmox). A new `apply` is seen by the next playbook.
 
-The provider comes from `AIROCORP_PROVIDER`, or from `provider:` in `tf_inventory.yaml`, which wins over the variable. With the wrong provider, Ansible targets the machines of the other hypervisor: on Proxmox, the border is on `border_wan_address` and not on `border.wan_address` of `lab.json`.
+The provider comes from `LAB_PROVIDER`, or from `provider:` in `tf_inventory.yaml`, which wins over the variable. With the wrong provider, Ansible targets the machines of the other hypervisor: on Proxmox, the border is on `border_wan_address` and not on `border.wan_address` of `lab.json`.
 
 To check what Ansible sees:
 
@@ -423,7 +440,7 @@ Installs SQL Server 2022 (skipped if the service exists), then, from `group_vars
 
 Also disables Defender and enables CredSSP on the WinRM service, for the sessions of the workstations (see `workstation`).
 
-Details: `scenarios/$SCENARIO/ansible/playbooks/roles/mssql/README.md`. Run it before `dbeaver` and `webapp`.
+Details: `scenarios/common/ansible/ansible_collections/cyberlab/windows/roles/mssql/README.md`. Run it before `dbeaver` and `webapp`.
 
 ```bash
 ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/mssql.yaml
@@ -593,7 +610,7 @@ ls ../Wireguard/$SCENARIO/$TF_WORKSPACE/peers/beta/
 
 ### VyOS: `Access denied for 'publickey'`
 
-- Ansible targets the wrong border: check `AIROCORP_PROVIDER` (see [Ansible inventory](#ansible-inventory)).
+- Ansible targets the wrong border: check `LAB_PROVIDER` (see [Ansible inventory](#ansible-inventory)).
 - The key of `ssh_public_keys` is not in your agent: `ssh-add ~/.ssh/vyos`. Ansible does not read `~/.ssh/config` for the lab addresses.
 
 ### CredSSP: `the computer is not trusted`

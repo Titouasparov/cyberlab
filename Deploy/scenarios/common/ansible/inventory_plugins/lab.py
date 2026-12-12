@@ -25,12 +25,12 @@ DOCUMENTATION = r"""
       provider:
         description:
           - Provider directory under C(<scenario>/terraform/providers) holding the root to read.
-          - Set it in the inventory file or with the AIROCORP_PROVIDER environment variable; the file wins over the variable.
+          - Set it in the inventory file or with the LAB_PROVIDER environment variable; the file wins over the variable.
         type: str
         default: esxi
         choices: ['esxi', 'proxmox']
         env:
-          - name: AIROCORP_PROVIDER
+          - name: LAB_PROVIDER
       role_file:
         description:
           - Path to a YAML or JSON file mapping each lab role (the C(role) field of a Terraform VM) to a list of Ansible groups.
@@ -100,7 +100,7 @@ class InventoryModule(BaseInventoryPlugin):
             raise AnsibleParserError(
                 f"No `lab` output in {tf_dir}: that root has not been applied, or its selected "
                 f"workspace ({os.environ.get('TF_WORKSPACE') or 'the one of .terraform/environment'}) "
-                "holds no state. On the other hypervisor, set AIROCORP_PROVIDER."
+                "holds no state. On the other hypervisor, set LAB_PROVIDER."
             )
 
         facts = outputs["lab"]["value"]

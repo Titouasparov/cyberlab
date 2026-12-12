@@ -23,12 +23,12 @@
       when: lab_vpn_enabled
 
   roles:
-    - role: vyos_base
-    - role: vyos_wireguard
+    - role: cyberlab.network.vyos_base
+    - role: cyberlab.network.vyos_wireguard
       when: lab_vpn_enabled
       vars:
         wireguard_configure: "server"
-    - role: vyos_firewall
+    - role: cyberlab.network.vyos_firewall
 
   post_tasks:
     - name: Save the configuration
@@ -45,8 +45,8 @@
         quiet: true
 
   roles:
-    - role: vyos_base
-    - role: vyos_firewall
+    - role: cyberlab.network.vyos_base
+    - role: cyberlab.network.vyos_firewall
 
   post_tasks:
     - name: Save the configuration

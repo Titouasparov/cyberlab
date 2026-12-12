@@ -11,7 +11,7 @@
   tasks:
     - name: Install backup service
       include_role:
-        name: windows_service
+        name: cyberlab.windows.windows_service
       vars:
         service_display_name: "Airocorp SQL Server backup"
         service_description: "Backs up the Airocorp databases"

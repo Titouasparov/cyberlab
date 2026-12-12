@@ -1,0 +1,121 @@
+---
+# Interface names: VyOS names its NICs in their order of detection at its first boot and pins each
+# name to the MAC (hw-id). That order can differ from the order of the NICs, and the IP of a subnet
+# would then land on another subnet. Terraform fixes the MACs: pin eth<n> to the MAC of NIC n.
+# One vyos_config, so one commit: swapping two hw-id never leaves them duplicated in between
+# - name: Pin each interface name to its MAC
+#   vyos.vyos.vyos_config:
+#     lines: "{{ hw_id_lines }}"
+#     save: true
+#   vars:
+#     pinned: "{{ vyos_interfaces_l3 | cyberlab.network.format_nic_mac }}"
+#     hw_id_lines: >-
+#       {{ pinned | map('join', ' hw-id ') | map('regex_replace','^', 'set interfaces ethernet ')}}
+#   register: vyos_hw_id
+
+# # VyOS only renames the interfaces at boot
+# - name: Reboot to apply the new interface names
+#   ansible.netcommon.cli_command:
+#     command: reboot now
+#   when: vyos_hw_id is changed
+#   ignore_errors: true
+
+# - name: Wait for device to come back online
+#   wait_for_connection:
+#     delay: 25
+#     timeout: 300
+
+# Ethernet interfaces
+
+- name: Add IP address to interfaces
+  vyos.vyos.vyos_l3_interfaces:
+    config:
+      - name: "{{ interface.key }}"
+        ipv4:
+          - address: "{{ interface.value.address }}"
+    state: merged
+  loop: "{{ vyos_interfaces_l3 | dict2items | selectattr('value.address', 'defined')  | list }}"
+  loop_control:
+    loop_var: interface
+    label: "Added address {{interface.value.address}} to {{interface.key}}"
+
+# if vif interface, add the vif subnet, address and tag
+- name: Add vif
+  vyos_l3_interfaces:
+    config:
+      - name: "{{ interface.0.key }}"
+        vifs:
+          - ipv4: 
+              - address: "{{ interface.1.address }}"
+            vlan_id: "{{ interface.1.vlan_id}}"
+  when: (vyos_interfaces_l3 | dict2items | selectattr('value.vifs', 'defined') | length) > 0
+  loop: "{{vyos_interfaces_l3 | dict2items | subelements('value.vifs', skip_missing=true) }}"
+  loop_control:
+    loop_var: interface
+    label: "Added {{ interface.0.key}}.{{interface.1.vlan_id}} vif with address {{ interface.1.address }}"
+
+
+- name: Add static routes
+  vyos.vyos.vyos_config:
+    lines:
+      - set protocols static route {{ item.prefix }} next-hop {{ item.next_hop }}
+  loop: "{{ vyos_static_routes }}"
+  loop_control:
+    label: "Route to {{ item.prefix }} via {{ item.next_hop }}"
+
+
+- name: Enable NAT for subnets
+  vyos.vyos.config:
+    lines:
+      - set nat source rule {{ ansible_loop.index * 10 }} outbound-interface name eth0
+      - set nat source rule {{ ansible_loop.index * 10 }} source address {{ item }}
+      - set nat source rule {{ ansible_loop.index * 10 }} translation address masquerade
+  loop: "{{ vyos_nat_sources }}"
+  loop_control:
+    extended: true
+    label: "NAT set for source {{ item }} to eth0"
+
+
+
+# Apply dhcp conf for both vif and eth interfaces
+- name: "compute dchp data"
+  ansible.builtin.set_fact:
+    dhcp_servers: "{{ (vyos_interfaces_l3.values() | selectattr('dhcp', 'defined') | list) + (vyos_interfaces_l3.values() | selectattr('vifs', 'defined') | map(attribute='vifs') | flatten | selectattr('dhcp', 'defined') | list) }}"
+
+- name: "set up dhcp"
+  vyos.vyos.vyos_config:
+    lines:
+      # Gateway
+      - set service dhcp-server shared-network-name {{ dhcp_server.name }} option default-router {{ (dhcp_server.address | split('/'))[0] }}
+      # Set the start range for a subnet
+      - set service dhcp-server shared-network-name {{ dhcp_server.name }} subnet {{ dhcp_server.subnet }} subnet-id {{ dhcp_server.dhcp.subnet_id }}
+      
+      # DHCP ranges
+      - set service dhcp-server shared-network-name {{ dhcp_server.name }} subnet {{ dhcp_server.subnet }} range {{ dhcp_server.dhcp.range_id }} start {{ dhcp_server.dhcp.dhcp_start }}
+      - set service dhcp-server shared-network-name {{ dhcp_server.name }} subnet {{ dhcp_server.subnet }} range {{ dhcp_server.dhcp.range_id }} stop {{ dhcp_server.dhcp.dhcp_stop }}
+
+      # DNS servers
+      - set service dhcp-server shared-network-name {{ dhcp_server.name }} option name-server {{ dhcp_server.dns | default('1.1.1.1') }}
+  loop: "{{ dhcp_servers }}"
+  when: 
+    - dhcp_servers is defined
+    - dhcp_servers | length > 0
+    - dhcp_server.dhcp is defined
+  loop_control:
+    loop_var: dhcp_server
+    label: "DHCP server set up for subnet {{ dhcp_server.subnet }}"
+
+# Reservations: a NIC on DHCP with a host always gets the same address, so that Ansible can reach it.
+# subelements gives one [interface, reservation] pair per reservation
+- name: "set up dhcp reservations"
+  vars:
+    network: "{{ reservation_pair.0 }}"       # router interface serving the DHCP
+    reservation: "{{ reservation_pair.1 }}"   # { name, mac, ip }
+  vyos.vyos.vyos_config:
+    lines:
+      - set service dhcp-server shared-network-name {{ network.name }} subnet {{ network.subnet }} static-mapping {{ reservation.name }} mac {{ reservation.mac }}
+      - set service dhcp-server shared-network-name {{ network.name }} subnet {{ network.subnet }} static-mapping {{ reservation.name }} ip-address {{ reservation.ip }}
+  loop: "{{ dhcp_servers | default([]) | subelements('dhcp.static_mappings', skip_missing=True) }}"
+  loop_control:
+    loop_var: reservation_pair
+    label: "{{ reservation_pair.1.name }} -> {{ reservation_pair.1.ip }}"

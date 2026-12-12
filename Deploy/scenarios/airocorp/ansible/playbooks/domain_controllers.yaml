@@ -6,4 +6,4 @@
   tasks:
     - name: Create the domain
       ansible.builtin.import_role:
-        name: ad_domain
+        name: cyberlab.windows.ad_domain

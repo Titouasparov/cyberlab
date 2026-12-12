@@ -46,7 +46,7 @@
     # So that their first RDP session skips "Setting everything up for you"
     - name: Create workstation users local directory
       ansible.builtin.include_role:
-        name: create_local_user_directory
+        name: cyberlab.windows.create_local_user_directory
       vars:
         user_directory_user: "{{ workstation_user.name }}"
         user_directory_password: "{{ workstation_user.password }}"
@@ -58,7 +58,7 @@
     # CredSSP from the workstation to the targets of winrm_sessions (allow), by short name or by FQDN
     - name: Delegate the credentials to the targets of the WinRM sessions with CredSSP
       ansible.builtin.import_role:
-        name: windows_security
+        name: cyberlab.windows.windows_security
         tasks_from: winrm_credssp_client
       vars:
         # The policy entry must carry the name typed in Enter-PSSession, so the guest name
@@ -69,7 +69,7 @@
     # open it as a member of RM_<TARGET> (ad_objects.yaml, GPO GRP_SRV_RemoteManagement)
     - name: Keep the CredSSP sessions open
       ansible.builtin.include_role:
-        name: winrm_connection
+        name: cyberlab.windows.winrm_connection
       vars:
         winrm_connection_target: "{{ hostvars[session.target].ad_name }}"
         winrm_connection_user: "{{ domain_short_name }}\\{{ session.user }}"
@@ -84,7 +84,7 @@
     # master password is meant to be crackable, the entries open other machines of the lab
     - name: Install KeePassXC and drop the management database
       ansible.builtin.include_role:
-        name: keepass
+        name: cyberlab.windows.keepass
       vars:
         keepass_user: "{{ workstation_users.1.name }}"
         keepass_password: "{{ workstation_users.1.password }}"

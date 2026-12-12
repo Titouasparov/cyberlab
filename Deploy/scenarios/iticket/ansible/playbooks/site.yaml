@@ -1,0 +1,6 @@
+---
+# Deploys the machines of the lab, once lab_network.yaml has configured the network.
+# Entry point of `cyberlab deploy`, like the site.yaml of every scenario
+
+- name: iTicket application
+  ansible.builtin.import_playbook: deploy-web-app.yml

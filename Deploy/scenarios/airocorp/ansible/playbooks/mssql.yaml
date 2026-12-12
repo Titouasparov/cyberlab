@@ -5,13 +5,13 @@
   tasks:
     - name: initialize mssql
       ansible.builtin.import_role:
-        name: mssql
+        name: cyberlab.windows.mssql
     - name: disable defender
       ansible.builtin.import_role:
-        name: windows_security
+        name: cyberlab.windows.windows_security
         tasks_from: disable_windows_defender
     - name: enable credssp
       ansible.builtin.import_role:
-        name: windows_security
+        name: cyberlab.windows.windows_security
         tasks_from: winrm_credssp_server
 

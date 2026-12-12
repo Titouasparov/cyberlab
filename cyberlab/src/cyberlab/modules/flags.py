@@ -46,10 +46,12 @@ def flag(seed, group, host, level):
     return hashlib.md5(f"{seed}:{group}:{host}:{level}".encode()).hexdigest()
 
 
-def run(args):
+def run(args, facts=None):
     """Writes one flag per host and per level. Existing flags are kept, removed hosts dropped."""
-    raw_facts = sys.stdin.read() if args.facts == "-" else Path(args.facts).read_text()
-    facts = json.loads(raw_facts)
+    # facts: already parsed by a caller such as `cyberlab deploy`, read from --facts otherwise
+    if facts is None:
+        raw_facts = sys.stdin.read() if args.facts == "-" else Path(args.facts).read_text()
+        facts = json.loads(raw_facts)
     vms = facts.get("vms")
     instance = facts.get("instance")
 

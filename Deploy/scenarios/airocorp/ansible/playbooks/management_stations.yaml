@@ -19,5 +19,5 @@
     # The workstations open their sessions on the station with CredSSP (see workstations.yaml)
     - name: Accept the credentials delegated with CredSSP
       ansible.builtin.import_role:
-        name: windows_security
+        name: cyberlab.windows.windows_security
         tasks_from: winrm_credssp_server

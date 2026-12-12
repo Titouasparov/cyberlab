@@ -25,12 +25,12 @@
   tasks:
     - name: Populate the domain
       ansible.builtin.import_role:
-        name: ad_populate
+        name: cyberlab.windows.ad_populate
 
     # After ad_populate: it creates the groups allowed to retrieve the passwords
     - name: Group managed service accounts
       ansible.builtin.include_role:
-        name: ad_gmsa
+        name: cyberlab.windows.ad_gmsa
 
     # Before domain_join.yaml: the group exists when the machine joins, so the GPO
     # GRP_WKS_LocalAdmins finds AIROCORP\LA_%ComputerName% from the first boot in the domain
@@ -93,6 +93,6 @@
     # After ad_populate and the groups above: the trustees and targets of ad_acls exist
     - name: ACLs of the AD objects
       ansible.builtin.import_role:
-        name: windows_security
+        name: cyberlab.windows.windows_security
         tasks_from: edit_acls
     

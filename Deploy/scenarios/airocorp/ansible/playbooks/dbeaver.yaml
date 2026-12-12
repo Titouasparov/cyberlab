@@ -12,7 +12,7 @@
   tasks:
     - name: Install DBeaver
       ansible.builtin.import_role:
-        name: dbeaver
+        name: cyberlab.windows.dbeaver
       vars:
         dbeaver_sql_host: "{{ hostvars[dbeaver_sql_server].ad_fqdn }}"
         dbeaver_user: "{{ hostvars[dbeaver_sql_server].mssql_impersonate_login }}"

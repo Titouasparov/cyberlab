@@ -1,5 +1,5 @@
 import argparse
-from cyberlab.modules import flags, lab_vpn, wg, snapshots
+from cyberlab.modules import flags, lab_vpn, wg, snapshots, deploy
 
 
 def main():
@@ -28,6 +28,11 @@ def main():
     )
   snapshots.setup_parser(parser_snapshots)
 
+  parser_deploy = subparsers.add_parser(
+      "deploy", help="Deploy a scenario: Terraform, VPN, network, flags and playbooks"
+  )
+  deploy.setup_parser(parser_deploy)
+
   args = parser.parse_args()
 
   if args.command == "wg":
@@ -38,6 +43,8 @@ def main():
     flags.run(args)
   elif args.command == "snapshots":
     snapshots.run(args)
+  elif args.command == "deploy":
+    deploy.run(args)
 
 
 if __name__ == "__main__":
