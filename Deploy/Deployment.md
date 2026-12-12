@@ -48,17 +48,19 @@ VMware:
 
 Once the [templates](#2---templates) exist, `cyberlab deploy` chains the steps below for any scenario:
 Terraform (network and VMs), [VPN profiles](#vpn-profiles), [vyos](#vyos), [Admin VPN](#admin-vpn),
-[flags answer key](#flags-answer-key), then `scenarios/$SCENARIO/ansible/playbooks/site.yaml`.
+[flags answer key](#flags-answer-key), `scenarios/$SCENARIO/ansible/playbooks/site.yaml`, then the
+[snapshot](#snapshot) `base` of every VM.
 
 ```bash
 uv run --project ../cyberlab cyberlab deploy --scenario $SCENARIO --provider esxi --workspace esxi1
 ```
 
 - `--dry-run` prints the commands without running anything, and never writes the decrypted secrets to disk
-- Secrets the provider needs and `secrets.enc.yaml` lacks (`esxi_hosts.<workspace>`, `proxmox`) are asked, passwords hidden, and stored encrypted: the file is created with your age key when it does not exist, otherwise only that entry is added (`sops set`)
-- `--from <step>` resumes after a failure, `--only <step>` runs one step (`terraform`, `vpn`, `network`, `admin-vpn`, `flags`, `playbooks`)
+- Secrets the provider needs and `secrets.enc.yaml` lacks (`esxi_hosts.<workspace>`, `proxmox`) are asked, passwords hidden, and stored encrypted: the file is created with your age key when it does not exist (`.yaml` or `.json`, after the extension), otherwise only that entry is added (`sops set`). Without any age key, it offers to create `~/.config/sops/age/keys.txt`: back it up, nothing decrypts the secrets without it
+- `--from <step>` resumes after a failure, `--only <step>` runs one step (`terraform`, `vpn`, `network`, `admin-vpn`, `flags`, `playbooks`, `snapshot`)
 - `-e var=value` is passed to `site.yaml`, e.g. `-e iticket_reset_db=true`
 - It asks before `terraform apply` (`-y` to skip) and uses `sudo` for the admin VPN
+- The `snapshot` step shuts the running VMs down from their guest, takes `base`, and starts them again. A VM that already holds `base` keeps it: [delete](#snapshot) it first to take it again, after a new `site.yaml` for instance. It does not close the internet: run [Close the internet](#close-the-internet) and then `--only snapshot` when the reset point must have it closed
 - A scenario needs nothing in the Python code: `terraform/providers/<provider>/` says where it can be deployed, `ansible/playbooks/site.yaml` configures its machines, and the flags step runs only when `ansible/playbooks/flags.yaml` exists
 
 ## 1 - Network
@@ -505,8 +507,10 @@ back to machines that still have to be configured.
 Power the lab off first, from the hypervisor UI, or with `vim-cmd vmsvc/power.shutdown <vmid>` on
 the ESXi and `qm shutdown <vmid>` on the Proxmox: a snapshot of a running VM taken without its RAM is
 only crash consistent, and SQL Server and the DC then recover at the next boot. The command refuses
-to do it unless you pass `--memory`, which keeps the RAM of every VM on the datastore, or
-`--allow-running`.
+to do it unless you pass `--shutdown`, which shuts the running VMs down from their guest (VMware
+Tools on the ESXi, ACPI or the guest agent on Proxmox), takes the snapshot and starts them again,
+`--memory`, which keeps the RAM of every VM on the datastore, or `--allow-running`. A VM that already
+holds the snapshot is left alone: `create` never replaces one.
 
 On the ESXi:
 
@@ -529,9 +533,10 @@ sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir
 On Proxmox, two things change: the facts come from the `proxmox/02-vms` root, and `--provider
 proxmox` is needed because the provider defaults to `esxi`. The VM ids are taken from the names of
 the lab, on the node of `proxmox.node_name`, through the API at `proxmox.api_url` (which must include
-`/api2/json`, unlike `proxmox.url` that Terraform uses) with the token of `proxmox.token_id` /
-`proxmox.token`. That token needs `VM.Audit`, `VM.Snapshot` and `VM.Snapshot.Rollback` on `/vms` if
-it was created with privilege separation. `TF_WORKSPACE` plays no part here: it only names the ESXi.
+`/api2/json`; when it is not set, `proxmox.url` that Terraform uses followed by `/api2/json`) with the
+token of `proxmox.token_id` / `proxmox.token`. That token needs `VM.Audit`, `VM.Snapshot` and
+`VM.Snapshot.Rollback` on `/vms` if it was created with privilege separation, and `VM.PowerMgmt` for
+`--shutdown`. `TF_WORKSPACE` plays no part here: it only names the ESXi.
 
 ```bash
 sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/proxmox/02-vms output -json lab | uv run --project ../cyberlab cyberlab snapshots create --provider proxmox --name base --secrets /tmp/vars.json; rm -f /tmp/vars.json
