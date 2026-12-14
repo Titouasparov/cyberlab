@@ -9,3 +9,4 @@ lab_db_port: 3311
 # before bringing it back up. Use it when secrets change between test runs so the
 # MySQL datadir is reinitialised. Leave false for normal deploys to keep the data.
 iticket_reset_db: false
+from_github: false

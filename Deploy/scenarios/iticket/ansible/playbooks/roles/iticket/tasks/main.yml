@@ -23,6 +23,7 @@
     owner: root
     group: root
     mode: 0755
+  when: not from_github
 
 - name: Extract project files
   unarchive:
@@ -32,6 +33,15 @@
     owner: root
     group: root
     mode: 0755
+  when: not from_github
+
+- name: import project from github
+  ansible.builtin.git:
+    repo: "git@github.com:Titouasparov/iticket.git"
+    dest: /home/iticket/app
+    version: main
+    accept_hostkey: true  
+    update: true
 
 
 - name: Copy the leaked git checkout archive
