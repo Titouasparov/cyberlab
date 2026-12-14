@@ -23,7 +23,7 @@
     owner: root
     group: root
     mode: 0755
-  when: not from_github
+  when: not from_github | bool
 
 - name: Extract project files
   unarchive:
@@ -33,15 +33,35 @@
     owner: root
     group: root
     mode: 0755
-  when: not from_github
+  when: not from_github | bool
 
-- name: import project from github
-  ansible.builtin.git:
-    repo: "git@github.com:Titouasparov/iticket.git"
-    dest: /home/iticket/app
-    version: main
-    accept_hostkey: true  
-    update: true
+- name: Import project from GitHub
+  when: from_github | bool
+  block:
+    - name: Install the read-only deploy key
+      ansible.builtin.copy:
+        src: "{{ iticket_deploy_key }}"
+        dest: /root/.ssh/iticket_deploy
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Clone the iticket repository
+      ansible.builtin.git:
+        repo: "git@github.com:Titouasparov/iticket.git"
+        dest: /home/iticket/app
+        version: "{{ iticket_git_version }}"
+        key_file: /root/.ssh/iticket_deploy
+        accept_hostkey: true
+        update: true
+        force: true 
+
+  always:
+    - name: Remove the deploy key from the lab machine
+      ansible.builtin.file:
+        path: /root/.ssh/iticket_deploy
+        state: absent
 
 
 - name: Copy the leaked git checkout archive
