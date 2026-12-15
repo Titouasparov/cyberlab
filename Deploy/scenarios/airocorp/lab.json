@@ -102,7 +102,7 @@
       "os": "windows",
       "template": "winEnterprise",
       "admin_password": "h5SmF2N2gC1_u3R@86A7XYGi",
-      "memory": 2048,
+      "memory": 4096,
       "interfaces": [
         {
           "subnet": "intra",

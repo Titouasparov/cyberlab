@@ -73,3 +73,6 @@ downloaded_additional_iso_path_1/
 *.tfstate.*
 # Flags of the students, and the answer key of the teacher
 Deploy/scenarios/*/ansible/flags*.json
+
+# vmx written by gen_vmx.py: they hold the admin passwords (guestinfo)
+Deploy/scenarios/common/Terraform/scripts/esxi/out/

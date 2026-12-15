@@ -71,6 +71,8 @@ locals {
     "userdata.encoding" = "base64"
   }
 
+  guest_os = lookup({ linux = "ubuntu-64", vyos = "debian11-64" }, var.os, null)
+
   clone_script = templatefile("${path.module}/templates/clone.sh.tftpl", {
     name      = var.name
     template  = var.template
@@ -83,13 +85,38 @@ locals {
     # are vmx spellings (hyphen), not vSphere API ids, and they have to be ids the ESXi itself
     # knows: an unknown one still boots but hostd reports the VM as otherGuest. ESXi 7.0.3 stops at
     # debian11-64, which is close enough for a Debian-based VyOS.
-    guest_os  = lookup({ linux = "ubuntu-64", vyos = "debian11-64" }, var.os, null)
+    guest_os  = local.guest_os
     cpus      = var.cpus
     memory    = var.memory
     nics      = local.nics
     nic_type  = var.nic_type
     guestinfo = local.guestinfo
   })
+
+  # The lines clone.sh appends to the template's vmx, for a clone made without SSH (by hand in the
+  # ESXi host client, from the vmx written by Terraform/scripts/gen_vmx.py). Keep it in step with clone.sh.tftpl
+  vmx = merge(
+    {
+      displayName      = var.name
+      firmware         = var.firmware
+      nvram            = "${var.name}.nvram"
+      numvcpus         = tostring(var.cpus)
+      memSize          = tostring(var.memory)
+      "uuid.action"    = "create"
+      "msg.autoAnswer" = "TRUE"
+    },
+    local.guest_os == null ? {} : { guestOS = local.guest_os },
+    merge([
+      for index, nic in local.nics : {
+        "ethernet${index}.present"     = "TRUE"
+        "ethernet${index}.virtualDev"  = var.nic_type
+        "ethernet${index}.networkName" = nic.network
+        "ethernet${index}.addressType" = nic.mac == null ? "generated" : "static"
+        "ethernet${index}.address"     = nic.mac
+      }
+    ]...),
+    { for key, value in local.guestinfo : "guestinfo.${key}" => value },
+  )
 
   destroy_script = templatefile("${path.module}/templates/destroy.sh.tftpl", {
     name      = var.name
