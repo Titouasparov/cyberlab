@@ -5,8 +5,6 @@ locals {
   # The template keeps the default vyos/vyos account: students must not be able to log in with it
   vyos_base_commands = concat(
     [
-      # The template leaves eth0 on DHCP, which would add a second address next to the static one
-      "delete interfaces ethernet eth0 address 'dhcp'",
       "set service ntp server 1.pool.ntp.org",
       "set service ntp server 2.pool.ntp.org",
       "set service ssh port '22'",
@@ -39,6 +37,8 @@ locals {
     ) if var.lab.subrouter
   }
 
+  border_wan_dhcp = var.border_wan == null
+
   border = {
     border = {
       group = null
@@ -55,16 +55,17 @@ locals {
       cpus           = var.lab.border.cpus
       memory         = var.lab.border.memory
       vm_id          = 10000
-      gateway        = var.lab.border.wan_gateway
+      gateway        = try(var.border_wan.gateway, null)
       nics = [
-        { network = "wan", address = var.lab.border.wan_address, dhcp = false },
+        { network = "wan", address = try(var.border_wan.address, null), dhcp = local.border_wan_dhcp },
         { network = "trunk", address = null, dhcp = false },
       ]
       commands = concat(
-        [
-          "set system host-name 'border'",
-          "set interfaces ethernet eth0 address '${var.lab.border.wan_address}'",
-          "set protocols static route 0.0.0.0/0 next-hop '${var.lab.border.wan_gateway}'",
+        ["set system host-name 'border'"],
+        local.border_wan_dhcp ? ["set interfaces ethernet eth0 address 'dhcp'"] : [
+          "set interfaces ethernet eth0 address '${var.border_wan.address}'",
+          "set protocols static route 0.0.0.0/0 next-hop '${var.border_wan.gateway}'",
+          "delete interfaces ethernet eth0 address 'dhcp'",
         ],
         local.vyos_base_commands,
       )
@@ -102,6 +103,7 @@ locals {
           "set interfaces ethernet eth0 address '${local.router_addresses["${group_name}/transit"]}'",
           "set protocols static route 0.0.0.0/0 next-hop '${local.networks["${group_name}/transit"].gateway}'",
           "set service ssh listen-address '${split("/", local.router_addresses["${group_name}/transit"])[0]}'",
+          "delete interfaces ethernet eth0 address 'dhcp'",
         ],
         local.vyos_base_commands,
       )

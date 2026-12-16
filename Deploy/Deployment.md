@@ -23,10 +23,15 @@ export SCENARIO=airocorp LAB_PROVIDER=proxmox TF_WORKSPACE=esxi1
 
 Common:
 
-- `scenarios/$SCENARIO/lab.json`: `border.wan_address`, `wan_gateway`, `admin_user`, `admin_password` and `ssh_public_keys`. A machine can set its own `admin_password`, in every group. A subnet can have a `dhcp` range, and each interface of a machine is static (`host`), on DHCP with a reservation (`host` + `dhcp`) or on a pure DHCP lease (`dhcp`). A machine with a `count` is deployed several times per group: see [scenarios/common/Terraform/Lab.md](scenarios/common/Terraform/Lab.md)
-- The WAN NIC of the border always has the MAC `00:50:56:01:57:f6`. It is derived from `sha256("border/0")`, so it does not depend on the scenario nor on the hypervisor: ask for a DHCP reservation on it to get a stable `border.wan_address` on a network you do not control
+- The border WAN depends on the hypervisor, not on the scenario: set `border_wan` (`address` in CIDR and `gateway`) in the tfvars of the lab root. Without it the border takes its WAN from DHCP, see [Border WAN on DHCP](#border-wan-on-dhcp)
+- `scenarios/$SCENARIO/lab.json`: `admin_user`, `admin_password` and `ssh_public_keys`. A machine can set its own `admin_password`, in every group. A subnet can have a `dhcp` range, and each interface of a machine is static (`host`), on DHCP with a reservation (`host` + `dhcp`) or on a pure DHCP lease (`dhcp`). A machine with a `count` is deployed several times per group: see [scenarios/common/Terraform/Lab.md](scenarios/common/Terraform/Lab.md)
+- The WAN MAC of the border is derived from `sha256("<workspace>/<border VM name>/0")` (`<scenario>-border` on ESXi, `border` on Proxmox): fixed for a scenario on a given workspace, different between two hypervisors so that two borders can share a LAN. To get a stable WAN address on a network you do not control, ask for a DHCP reservation on it. It is known before the VM exists, after `terraform apply -refresh-only` on an empty workspace:
+
+  ```bash
+  terraform -chdir=scenarios/$SCENARIO/terraform/providers/<provider> output -json lab | jq -r '.vms.border.nics[0].mac'
+  ```
 - `scenarios/$SCENARIO/ansible/lab_roles.json`: the Ansible groups of each `role` of `lab.json`
-- `scenarios/$SCENARIO/groups.json`: the groups and their number of students (5 at most)
+- `scenarios/$SCENARIO/groups.json`: the groups and their number of students (bounded by the VPN address plan: 255 with the default `addressing.vpn_peer_newbits`)
 - The private key matching `ssh_public_keys` loaded in your agent (`ssh-add ~/.ssh/vyos`): Ansible connects to VyOS with it
 - `wireguard-tools` and `sudo` on the machine running Ansible, for the admin VPN
 - Ansible dependencies, from `Deploy/scenarios/common/ansible`: `uv pip install -r requirements.txt` and `ansible-galaxy collection install -r requirements.yml`
@@ -34,13 +39,13 @@ Common:
 Proxmox:
 
 - Add your SSH key to `authorized_keys` on the Proxmox instance
-- Set `templates` (VM ids of the templates, `winserver2022-mssql` included) and `border_wan_address` in `scenarios/$SCENARIO/terraform/providers/proxmox/02-vms/variables.auto.tfvars`. This address replaces `border.wan_address` of `lab.json` and must differ from the ESXi border if both labs share a LAN
+- Set `templates` (VM ids of the templates, `winserver2022-mssql` included) and `border_wan` in `scenarios/$SCENARIO/terraform/providers/proxmox/02-vms/variables.auto.tfvars`. Its address must differ from the ESXi border if both labs share a LAN
 - `snippets` enabled on the snippets datastore (`local` by default)
 
 VMware:
 
 - SSH enabled on the ESXi. Terraform tries your key, then `esxi_hosts.<workspace>.password` from `secrets.enc.yaml`
-- One workspace per host, in the lab root and in the templates root: `terraform -chdir=<root> workspace new esxi2`. Add the host under `esxi_hosts` in the secrets, and its `border_wan_addresses` entry in the lab root when both borders share a LAN
+- One workspace per host, in the lab root and in the templates root: `terraform -chdir=<root> workspace new esxi2`. Add the host under `esxi_hosts` in the secrets, and its `border_wan` entry in the lab root for a static WAN (two borders on one LAN need two addresses)
 - `ovftool` and an `ssh` client on the machine running Terraform
 - Set `datastore` in `scenarios/$SCENARIO/terraform/providers/esxi/variables.auto.tfvars` and in `scenarios/common/Terraform/providers/esxi/templates/variables.auto.tfvars`
 
@@ -245,7 +250,7 @@ Same steps on both hypervisors.
 
 Nothing to generate: the `lab` inventory plugin (`scenarios/common/ansible/inventory_plugins/lab.py`, enabled by `scenarios/$SCENARIO/ansible/inventory/tf_inventory.yaml`) runs `terraform output -json` in `scenarios/$SCENARIO/terraform/providers/<provider>` each time Ansible starts (in its `*-vms` root when the provider has several, as on Proxmox). A new `apply` is seen by the next playbook.
 
-The provider comes from `LAB_PROVIDER`, or from `provider:` in `tf_inventory.yaml`, which wins over the variable. With the wrong provider, Ansible targets the machines of the other hypervisor: on Proxmox, the border is on `border_wan_address` and not on `border.wan_address` of `lab.json`.
+The provider comes from `LAB_PROVIDER`, or from `provider:` in `tf_inventory.yaml`, which wins over the variable. With the wrong provider, Ansible targets the machines of the other hypervisor: each root has its own `border_wan`, so the border is not at the same address.
 
 To check what Ansible sees:
 
@@ -269,11 +274,26 @@ How Ansible reaches each host:
 
 A machine whose first NIC is on a pure DHCP lease has no `ansible_host`: its address is only known at boot.
 
+#### Border WAN on DHCP
+
+Without a `border_wan` entry for the workspace (ESXi) or with `border_wan = null` (Proxmox), the border takes its WAN address and default route from the DHCP server of the host network. Terraform does not know that address, so give it to Ansible once the border is up (`show interfaces` on its console, or the IP shown by the ESXi):
+
+```yaml
+# scenarios/$SCENARIO/ansible/inventory/host_vars/<scenario>-border.yml (ignored by git)
+ansible_host: 192.168.1.37
+vyos_wan_subnet: 192.168.1.0/24
+```
+
+- `ansible_host`: how Ansible reaches the border, and the routers through it
+- `vyos_wan_subnet`: the host network. The border firewall uses it to keep the lab off that network; without it, that rule is not written and the lab machines can reach the host network
+- These values win over the ones the inventory plugin builds from Terraform. With a static WAN, the file is not needed
+- The VPN profiles need the same address: pass `--endpoint 192.168.1.37` to `cyberlab lab-vpn`. If the lease changes, the profiles already handed out stop working: ask for a reservation on the border WAN MAC when you can
+
 The variables written by hand are in YAML: `scenarios/common/ansible/inventory/group_vars` for what all scenarios share, `scenarios/$SCENARIO/ansible/inventory/group_vars` for the scenario.
 
 ### VPN profiles
 
-One profile per student, in `../Wireguard/$SCENARIO/<instance>/peers/<group>/`, and one per administrator in `../Wireguard/$SCENARIO/<instance>/peers/admin/`. The instance is named by the facts, not by the command line, so two hypervisors never overwrite each other's server keys and profiles; the `vyos` step reads the matching `server/vars.json` by itself, from the same state the inventory was built from. Set the number of administrators with `border.vpn.admin_count` in `lab.json`, then run this command and the `vyos` step. Each person keeps their own profile: WireGuard only attaches a key to one machine at a time. Running it again keeps the existing keys, adds new students and revokes those removed from `groups.json`. The endpoint written in the profiles is the WAN address of the border, read from the Terraform output.
+One profile per student, in `../Wireguard/$SCENARIO/<instance>/peers/<group>/`, and one per administrator in `../Wireguard/$SCENARIO/<instance>/peers/admin/`. The instance is named by the facts, not by the command line, so two hypervisors never overwrite each other's server keys and profiles; the `vyos` step reads the matching `server/vars.json` by itself, from the same state the inventory was built from. Set the number of administrators with `border.vpn.admin_count` in `lab.json`, then run this command and the `vyos` step. Each person keeps their own profile: WireGuard only attaches a key to one machine at a time. Running it again keeps the existing keys, adds new students and revokes those removed from `groups.json`. The endpoint written in the profiles is the WAN address of the border, read from the Terraform output; with a [border WAN on DHCP](#border-wan-on-dhcp), pass it with `--endpoint`.
 
 Proxmox:
 

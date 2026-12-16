@@ -97,7 +97,7 @@ Le `subrouter` d'un lab déjà déployé ne doit pas changer : il change la pass
 
 - `ovftool` et un client `ssh` sur la machine qui lance Terraform
 - ESXi : SSH activé. Terraform essaie ta clé (`/etc/ssh/keys-root/authorized_keys`), puis `esxi.password` de `secrets.enc.yaml`
-- À adapter : `border.wan_address`, `wan_gateway` et `admin_password` (compte admin des machines Linux et Windows) dans `scenarios/<nom>/lab.json`, `datastore` dans `esxi/*/variables.auto.tfvars`, `templates` dans `proxmox/02-vms/variables.auto.tfvars`
+- À adapter : `admin_password` (compte admin des machines Linux et Windows) dans `scenarios/<nom>/lab.json`, `datastore` et `border_wan` dans `esxi/*/variables.auto.tfvars`, `templates` et `border_wan` dans `proxmox/02-vms/variables.auto.tfvars` (sans `border_wan`, le WAN de la bordure est en DHCP)
 
 Les commandes suivantes se lancent depuis `Deploy/`. Chacune déchiffre les secrets dans un fichier temporaire, comme dans le `Readme.md`.
 

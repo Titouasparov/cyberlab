@@ -26,12 +26,12 @@ provider "esxi" {
 module "lab" {
   source = "../../../../common/Terraform/modules/esxi/lab"
 
-  scenario             = "airocorp"
-  scenario_dir         = "${path.root}/../../.."
-  esxi                 = local.esxi
-  datastore            = var.datastore
-  lab_vswitch          = "vSwitchAirocorp"
-  trunk_portgroup      = "airocorp-trunk"
-  templates            = var.templates
-  border_wan_addresses = var.border_wan_addresses
+  scenario        = "airocorp"
+  scenario_dir    = "${path.root}/../../.."
+  esxi            = local.esxi
+  datastore       = var.datastore
+  lab_vswitch     = "vSwitchAirocorp"
+  trunk_portgroup = "airocorp-trunk"
+  templates       = var.templates
+  border_wan      = var.border_wan
 }

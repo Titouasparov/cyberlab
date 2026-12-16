@@ -1,0 +1,113 @@
+{
+  "border": {
+    "wan_allowed_sources": ["192.168.1.0/24"],
+    "memory": 2048,
+    "vpn": {
+      "admin_count": 2
+    }
+  },
+  "router": {
+    "memory": 2048,
+    "students_can_reach": [
+      "dmz",
+      "intra"
+    ],
+    "allowed_flows": [
+      {
+        "from": "intra",
+        "to": "dmz"
+      }
+    ]
+  },
+  "default_admin_user": "admin",
+  "default_admin_password": "CyberLab-2026!",
+  "addressing": {
+    "lab_range": "10.128.0.0/16",
+    "group_newbits": 4,
+    "subnet_newbits": 4,
+    "group_stride": 1
+  },
+  "dns": [
+    "1.1.1.1"
+  ],
+  "ssh_public_keys": [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO7ZFuqgbK1Do/2VjvydxQao/oTVz2hSN9GWIvpemIET cle-ansible"
+  ],
+  "subnets": {
+    "dmz": {
+      "id": 1,
+      "dhcp": {
+        "start": 100,
+        "stop": 200
+      }
+    },
+    "intra": {
+      "id": 2,
+      "dhcp": {
+        "start": 100,
+        "stop": 200
+      }
+    }
+  },
+  "machines": {
+    "dmz01": {
+      "id": 10,
+      "os": "linux",
+      "template": "ubuntu-web",
+      "admin_password": "2CAJ_q7mOvMmyRCv7==1qjBb",
+      "interfaces": [
+        {
+          "subnet": "dmz",
+          "host": 10
+        },
+        {
+          "subnet": "intra",
+          "host": 5
+        }
+      ],
+      "role": "web"
+    },
+    "dc01": {
+      "id": 11,
+      "os": "windows",
+      "template": "winserver2022",
+      "admin_password": "5dJB-HEzn7FCtbck2Ph-lX*T",
+      "memory": 4096,
+      "interfaces": [
+        {
+          "subnet": "intra",
+          "host": 10
+        }
+      ],
+      "role": "airocorp_dc"
+    },
+    "sql01": {
+      "id": 12,
+      "os": "windows",
+      "template": "winserver2022-mssql",
+      "admin_password": "L0PwskV5W_JoT1RShEOBuV1j",
+      "memory": 4096,
+      "interfaces": [
+        {
+          "subnet": "intra",
+          "host": 79
+        }
+      ],
+      "role": "airocorp_sql"
+    },
+    "wks01": {
+      "id": 13,
+      "os": "windows",
+      "template": "winEnterprise",
+      "admin_password": "h5SmF2N2gC1_u3R@86A7XYGi",
+      "memory": 4096,
+      "interfaces": [
+        {
+          "subnet": "intra",
+          "host": 50
+        }
+      ],
+      "role": "airocorp_wks"
+    }
+  }
+}

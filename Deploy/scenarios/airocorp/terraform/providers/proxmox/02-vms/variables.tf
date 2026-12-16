@@ -13,8 +13,11 @@ variable "templates" {
   type        = map(number)
 }
 
-variable "border_wan_address" {
-  description = "Replaces border.wan_address of lab.json on this hypervisor"
-  type        = string
-  default     = null
+variable "border_wan" {
+  description = "Static WAN of the border: address (CIDR) and gateway. null: DHCP"
+  type = object({
+    address = string
+    gateway = string
+  })
+  default = null
 }

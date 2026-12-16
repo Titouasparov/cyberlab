@@ -76,3 +76,6 @@ Deploy/scenarios/*/ansible/flags*.json
 
 # vmx written by gen_vmx.py: they hold the admin passwords (guestinfo)
 Deploy/scenarios/common/Terraform/scripts/esxi/out/
+
+# Border WAN address of a deployment (DHCP WAN), set by hand
+Deploy/scenarios/*/ansible/inventory/host_vars/

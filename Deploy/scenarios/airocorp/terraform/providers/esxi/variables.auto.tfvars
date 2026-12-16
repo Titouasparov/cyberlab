@@ -9,8 +9,8 @@ templates = {
   winserver2022-mssql = "tpl-win2022-mssql"
 }
 
-
-border_wan_addresses = {
-  esxi1 = "192.168.1.50/24"
-  esxi2 = "192.168.1.52/24"
-}
+# Static WAN per workspace; a workspace left out takes its WAN from DHCP
+# border_wan = {
+#   esxi1 = { address = "192.168.1.50/24", gateway = "192.168.1.254" }
+#   esxi2 = { address = "192.168.1.52/24", gateway = "192.168.1.254" }
+# }

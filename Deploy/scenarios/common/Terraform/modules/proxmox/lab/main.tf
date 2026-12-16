@@ -13,11 +13,6 @@ terraform {
 locals {
   lab = jsondecode(file("${var.scenario_dir}/lab.json"))
 
-  # Two borders can share a LAN when the same lab also runs on ESXi
-  lab_with_wan = merge(local.lab, {
-    border = merge(local.lab.border, var.border_wan_address == null ? {} : { wan_address = var.border_wan_address })
-  })
-
   network_names = merge(
     { wan = var.wan_bridge, trunk = var.lab_bridge },
     { for key, network in module.topology.networks : key => network.vnet },
@@ -45,8 +40,16 @@ locals {
 module "topology" {
   source = "../../topology"
 
-  lab    = local.lab_with_wan
-  groups = jsondecode(file("${var.scenario_dir}/groups.json"))
+  lab        = local.lab
+  groups     = jsondecode(file("${var.scenario_dir}/groups.json"))
+  border_wan = var.border_wan
+}
+
+check "border_wan_in_lab_json" {
+  assert {
+    condition     = !can(local.lab.border.wan_address) && !can(local.lab.border.wan_gateway)
+    error_message = "lab.json border.wan_address / wan_gateway are no longer read: set border_wan in the tfvars of the root."
+  }
 }
 
 module "vyos" {

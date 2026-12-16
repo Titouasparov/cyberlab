@@ -18,10 +18,13 @@ variable "esxi" {
   sensitive = true
 }
 
-variable "border_wan_addresses" {
-  description = "Per workspace, replaces border.wan_address of lab.json. Needed when two hosts run the same scenario on one LAN"
-  type        = map(string)
-  default     = {}
+variable "border_wan" {
+  description = "Per workspace: static WAN of the border (address in CIDR, gateway). A workspace left out takes its WAN from DHCP"
+  type = map(object({
+    address = string
+    gateway = string
+  }))
+  default = {}
 }
 
 variable "datastore" {

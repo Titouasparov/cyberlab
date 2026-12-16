@@ -1,4 +1,5 @@
 variables {
+  border_wan = { address = "192.168.1.50/24", gateway = "192.168.1.1" }
   groups = {
     alpha = { id = 1, students = 2 }
     bravo = { id = 2, students = 3 }
@@ -6,7 +7,7 @@ variables {
   lab = {
     default_admin_user     = "admin-test"
     default_admin_password = "default-test"
-    border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+    border                 = {}
     ssh_public_keys        = ["ssh-ed25519 AAAATEST cle-test"]
     subnets = {
       dmz   = { id = 20, dhcp = { start = 100, stop = 200 } }
@@ -66,7 +67,7 @@ run "expands_addressing" {
   }
   assert {
     condition     = output.facts.border.wan_subnet == "192.168.1.0/24"
-    error_message = "The WAN subnet must be the network of border.wan_address"
+    error_message = "The WAN subnet must be the network of border_wan.address"
   }
   assert {
     condition     = output.facts.instance == terraform.workspace
@@ -81,7 +82,7 @@ run "password_of_a_machine_replaces_the_default" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       subnets                = { dmz = { id = 20 } }
       machines = {
@@ -124,7 +125,7 @@ run "one_vpn_address_per_admin" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1", vpn = { admin_count = 3 } }
+      border                 = { vpn = { admin_count = 3 } }
       ssh_public_keys        = []
       subnets                = { dmz = { id = 20 } }
       machines               = {}
@@ -191,7 +192,7 @@ run "bootstrap_does_not_depend_on_groups_or_subnets" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = ["ssh-ed25519 AAAATEST cle-test"]
       subnets = {
         dmz   = { id = 20, dhcp = { start = 100, stop = 200 } }
@@ -233,7 +234,7 @@ run "rejects_router_rule_on_unknown_subnet" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       router                 = { students_can_reach = ["nope"] }
       subnets                = { dmz = { id = 20 } }
@@ -243,11 +244,22 @@ run "rejects_router_rule_on_unknown_subnet" {
   expect_failures = [var.lab]
 }
 
+# The students take the peer indexes of the VPN subnet of their group: 8 bits by default
 run "rejects_too_many_students" {
   command = plan
   variables {
     groups = {
-      alpha = { id = 1, students = 6 }
+      alpha = { id = 1, students = 256 }
+    }
+  }
+  expect_failures = [var.lab]
+}
+
+run "rejects_a_group_without_students" {
+  command = plan
+  variables {
+    groups = {
+      alpha = { id = 1, students = 0 }
     }
   }
   expect_failures = [var.groups]
@@ -259,7 +271,7 @@ run "rejects_unknown_subnet" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       subnets                = { dmz = { id = 20 } }
       machines = {
@@ -276,7 +288,7 @@ run "rejects_machine_outside_the_groups_of_its_subnet" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       subnets                = { dmz = { id = 20, only_for_groups = ["alpha"] } }
       machines = {
@@ -293,7 +305,7 @@ run "rejects_unknown_group_in_only_for_groups" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       subnets                = { dmz = { id = 20, only_for_groups = ["aplha"] } }
       machines = {
@@ -310,7 +322,7 @@ run "dhcp_interfaces" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       subnets                = { intra = { id = 30, dhcp = { start = 100, stop = 200 } } }
       machines = {
@@ -367,7 +379,7 @@ run "rejects_interface_without_host_or_dhcp" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       subnets                = { intra = { id = 30, dhcp = { start = 100, stop = 200 } } }
       machines               = { wks = { id = 10, os = "linux", template = "ubuntu", interfaces = [{ subnet = "intra" }] } }
@@ -382,7 +394,7 @@ run "rejects_dhcp_on_subnet_without_range" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       subnets                = { intra = { id = 30 } }
       machines               = { wks = { id = 10, os = "linux", template = "ubuntu", interfaces = [{ subnet = "intra", dhcp = true }] } }
@@ -397,7 +409,7 @@ run "rejects_host_inside_the_dhcp_range" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       subnets                = { intra = { id = 30, dhcp = { start = 100, stop = 200 } } }
       machines               = { wks = { id = 10, os = "linux", template = "ubuntu", interfaces = [{ subnet = "intra", host = 150, dhcp = true }] } }
@@ -414,7 +426,7 @@ run "a_lab_without_a_subrouter_is_routed_by_the_border" {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
       subrouter              = false
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = ["ssh-ed25519 AAAATEST cle-test"]
       subnets                = { dmz = { id = 20, dhcp = { start = 100, stop = 200 } } }
       machines = {
@@ -458,7 +470,7 @@ run "a_flat_lab_can_hold_several_subnets" {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
       subrouter              = false
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       subnets                = { dmz = { id = 20 }, intra = { id = 30 } }
       machines = {
@@ -500,7 +512,7 @@ run "rejects_router_rules_without_a_subrouter" {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
       subrouter              = false
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       router                 = { students_can_reach = ["dmz"] }
       subnets                = { dmz = { id = 20 } }
@@ -518,7 +530,7 @@ run "the_scenario_owns_its_address_plan" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       addressing = {
         lab_range      = "10.128.0.0/16"
@@ -565,7 +577,7 @@ run "rejects_an_address_plan_that_does_not_fit" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       addressing             = { lab_range = "10.128.0.0/24" }
       subnets                = { dmz = { id = 1 } }
@@ -582,7 +594,7 @@ run "rejects_a_subnet_id_outside_the_address_plan" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       addressing             = { subnet_newbits = 4 }
       subnets                = { dmz = { id = 20 } }
@@ -600,7 +612,7 @@ run "rejects_a_dhcp_range_outside_a_small_subnet" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       addressing             = { lab_range = "10.128.0.0/16", group_newbits = 4, subnet_newbits = 5, group_stride = 1 }
       subnets                = { dmz = { id = 1, dhcp = { start = 100, stop = 200 } } }
@@ -617,7 +629,7 @@ run "rejects_a_machine_host_outside_a_small_subnet" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       addressing             = { lab_range = "10.128.0.0/16", group_newbits = 4, subnet_newbits = 5, group_stride = 1 }
       subnets                = { dmz = { id = 1 } }
@@ -636,7 +648,7 @@ run "rejects_a_vpn_range_that_does_not_fit" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       addressing             = { vpn_range = "172.16.0.0/24" }
       subnets                = { dmz = { id = 1 } }
@@ -653,7 +665,7 @@ run "the_scenario_owns_its_vpn_split" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       addressing             = { vpn_range = "172.16.0.0/20", vpn_group_newbits = 4, vpn_peer_newbits = 4 }
       subnets                = { dmz = { id = 1 } }
@@ -687,7 +699,7 @@ run "rejects_a_group_id_outside_the_vpn_split" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1" }
+      border                 = {}
       ssh_public_keys        = []
       addressing             = { vpn_group_newbits = 4 }
       subnets                = { dmz = { id = 1 } }
@@ -704,7 +716,7 @@ run "rejects_too_many_vpn_admins_for_the_peer_split" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1", vpn = { admin_count = 3 } }
+      border                 = { vpn = { admin_count = 3 } }
       ssh_public_keys        = []
       addressing             = { vpn_peer_newbits = 2 }
       subnets                = { dmz = { id = 1 } }
@@ -777,8 +789,6 @@ run "a_lab_can_run_without_a_vpn" {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
       border = {
-        wan_address         = "192.168.1.50/24"
-        wan_gateway         = "192.168.1.1"
         wan_allowed_sources = ["192.168.1.10/32"]
         vpn                 = { enabled = false }
       }
@@ -809,11 +819,31 @@ run "rejects_a_lab_without_a_vpn_and_without_wan_sources" {
     lab = {
       default_admin_user     = "admin-test"
       default_admin_password = "default-test"
-      border                 = { wan_address = "192.168.1.50/24", wan_gateway = "192.168.1.1", vpn = { enabled = false } }
+      border                 = { vpn = { enabled = false } }
       ssh_public_keys        = []
       subnets                = { dmz = { id = 1 } }
       machines               = {}
     }
   }
   expect_failures = [var.lab]
+}
+
+# Without border_wan the border takes its WAN from DHCP: no static address, no static route
+run "border_wan_on_dhcp" {
+  command = apply
+  variables {
+    border_wan = null
+  }
+  assert {
+    condition     = output.vms["border"].nics[0].dhcp && output.vms["border"].nics[0].address == null
+    error_message = "Without border_wan the WAN NIC of the border must be on DHCP"
+  }
+  assert {
+    condition     = contains(output.vms["border"].commands, "set interfaces ethernet eth0 address 'dhcp'") && length([for c in output.vms["border"].commands : c if strcontains(c, "static route 0.0.0.0/0") || strcontains(c, "delete interfaces ethernet eth0")]) == 0
+    error_message = "Without border_wan the border must keep eth0 on DHCP, with no static default route"
+  }
+  assert {
+    condition     = output.facts.border.wan_subnet == null
+    error_message = "Without border_wan the WAN subnet is unknown"
+  }
 }

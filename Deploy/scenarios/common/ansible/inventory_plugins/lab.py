@@ -5,6 +5,12 @@ import subprocess
 import os
 import ipaddress
 
+try:
+    from ansible.template import trust_as_template
+except ImportError:  # ansible-core < 2.19 templates every inventory string
+    def trust_as_template(value):
+        return value
+
 # Fallback for Terraform outputs older than facts.firewall.nat_sources
 NAT_SOURCES = ["10.0.0.0/8"]
 
@@ -136,6 +142,8 @@ class InventoryModule(BaseInventoryPlugin):
             # null with a pure DHCP lease: the address is only known at boot
             if vm["nics"][0]["address"]:
                 self.inventory.set_variable(hostname, "ansible_host", self.ip(vm["nics"][0]["address"]))
+            elif vm["kind"] == "border":
+                self.display.vvv(f"{hostname}: WAN on DHCP, ansible_host comes from inventory/host_vars/{hostname}.yml")
             else:
                 self.display.warning(f"{hostname}: pure DHCP lease on its first NIC, no ansible_host")
             if vm["group"]:
@@ -156,13 +164,14 @@ class InventoryModule(BaseInventoryPlugin):
 
         # the routers are only reachable through the border. Without lab.subrouter there is none
         if "border" in facts["vms"] and any(vm["kind"] == "router" for vm in facts["vms"].values()):
-            border_ip = self.ip(facts["vms"]["border"]["nics"][0]["address"])
+            # templated at connection time: also follows an ansible_host set in host_vars (DHCP WAN)
+            border_name = facts["vms"]["border"]["name"]
             proxy_command = (
                 "ssh -W %h:%p -q -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "
-                f"vyos@{border_ip}"
+                "vyos@{{ hostvars['" + border_name + "'].ansible_host }}"
             )
             self.inventory.add_group("lab_routers")
-            self.inventory.set_variable("lab_routers", "ansible_paramiko_proxy_command", proxy_command)
+            self.inventory.set_variable("lab_routers", "ansible_paramiko_proxy_command", trust_as_template(proxy_command))
 
     @staticmethod
     def ip(address):
@@ -208,8 +217,7 @@ class InventoryModule(BaseInventoryPlugin):
             "vyos_interfaces_l3": {
                 "eth0": {
                     "name": "wan",
-                    "address": wan_address,
-                    "subnet": facts["border"]["wan_subnet"],
+                    "address": wan_address if wan_address is not None else "dhcp",
                     "mac": border_nics[0].get("mac"),
                 },
                 "eth1": {
@@ -230,6 +238,8 @@ class InventoryModule(BaseInventoryPlugin):
             "vyos_firewall_vpn_admin_subnet": facts["vpn"]["admin_subnet"],
             "vyos_vpn_groups": facts["vpn"]["groups"],
             "vyos_wan_allowed_sources": facts["border"]["wan_allowed_sources"],
+            # null with a DHCP WAN: set it in host_vars to keep the lab off the host network
+            "vyos_wan_subnet": facts["border"]["wan_subnet"],
             # One zone per group, carrying its transit VIF or every subnet VIF the border routes
             # itself. Inside a zone VyOS lets the traffic through, so the subnets of a flat group
             # all see each other: the rules of students_can_reach and allowed_flows need a group

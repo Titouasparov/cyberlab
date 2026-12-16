@@ -27,8 +27,8 @@ provider "proxmox" {
 module "lab" {
   source = "../../../../../common/Terraform/modules/proxmox/lab"
 
-  scenario_dir       = "${path.root}/../../../.."
-  proxmox            = var.proxmox
-  templates          = var.templates
-  border_wan_address = var.border_wan_address
+  scenario_dir = "${path.root}/../../../.."
+  proxmox      = var.proxmox
+  templates    = var.templates
+  border_wan   = var.border_wan
 }

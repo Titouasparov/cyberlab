@@ -3,6 +3,8 @@
 vyos_firewall_vpn_interface: "wg0"
 vyos_firewall_wan_interface: "eth0"
 vyos_firewall_transit_interface: "eth0"
+# Host network behind the WAN (border). Unset: no PRIVATE group, the lab is not kept off it
+vyos_wan_subnet: null
 
 # Both come from the router block of lab.json, through the inventory
 # Subnets that the students of a group reach through the VPN. The others are admin-only

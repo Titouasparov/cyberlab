@@ -21,7 +21,7 @@ output "facts" {
     # Border: what it NATs to the WAN (the plugin used to hardcode it)
     firewall = { nat_sources = [local.addressing.lab_range] }
     border = {
-      wan_subnet = cidrsubnet(var.lab.border.wan_address, 0, 0)
+      wan_subnet = local.border_wan_dhcp ? null : cidrsubnet(var.border_wan.address, 0, 0)
       # Who may reach the lab from the WAN: empty unless the scenario says so. Without a VPN it is
       # the only way in, so the firewall of the border and of the routers both open it
       wan_allowed_sources = var.lab.border.wan_allowed_sources

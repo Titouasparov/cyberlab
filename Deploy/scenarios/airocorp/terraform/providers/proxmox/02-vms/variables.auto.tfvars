@@ -8,4 +8,4 @@ templates = {
   winserver2022-mssql = 202
 }
 
-border_wan_address = "192.168.1.51/24"
+border_wan = { address = "192.168.1.51/24", gateway = "192.168.1.254" }

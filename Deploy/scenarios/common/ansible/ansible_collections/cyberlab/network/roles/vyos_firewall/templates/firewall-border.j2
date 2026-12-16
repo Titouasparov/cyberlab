@@ -10,8 +10,10 @@
 set firewall global-options state-policy established action accept
 set firewall global-options state-policy related action accept
 
+{% if vyos_wan_subnet %}
 set firewall group network-group PRIVATE description 'WAN network'
-set firewall group network-group PRIVATE network {{ vyos_interfaces_l3.eth0.subnet }}
+set firewall group network-group PRIVATE network {{ vyos_wan_subnet }}
+{% endif %}
 {% if lab_vpn_enabled %}
 
 set firewall group network-group VPN_ADMIN description 'Lab administrators'
@@ -44,14 +46,18 @@ set firewall ipv4 name LAB-TO-WAN rule 4 action accept
 set firewall ipv4 name LAB-TO-WAN rule 4 description 'No VPN: machines reach the allowed WAN sources'
 set firewall ipv4 name LAB-TO-WAN rule 4 destination group network-group WAN_ALLOWED
 {% endif %}
+{% if vyos_wan_subnet %}
 set firewall ipv4 name LAB-TO-WAN rule 5 action drop
 set firewall ipv4 name LAB-TO-WAN rule 5 description 'No access to the local networks of the host'
 set firewall ipv4 name LAB-TO-WAN rule 5 destination group network-group PRIVATE
+{% endif %}
 {% if flat_zones %}
 set firewall ipv4 name FLAT-TO-WAN default-action drop
+{% if vyos_wan_subnet %}
 set firewall ipv4 name FLAT-TO-WAN rule 5 action accept
 set firewall ipv4 name FLAT-TO-WAN rule 5 description 'VM can reach the host network'
 set firewall ipv4 name FLAT-TO-WAN rule 5 destination group network-group PRIVATE
+{% endif %}
 set firewall ipv4 name FLAT-TO-WAN rule 10 action accept
 set firewall ipv4 name FLAT-TO-WAN rule 10 description 'Internet during the deployment'
 set firewall ipv4 name FLAT-TO-WAN rule 10 source group address-group LAB_INSTALLERS

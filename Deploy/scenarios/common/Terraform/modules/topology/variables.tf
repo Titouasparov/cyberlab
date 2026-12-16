@@ -30,9 +30,10 @@ variable "groups" {
     error_message = "Group ids must be unique."
   }
 
+  # the upper bound is the VPN address plan, checked by var.lab
   validation {
-    condition     = alltrue([for group in var.groups : group.students >= 1 && group.students <= 5])
-    error_message = "A group must have between 1 and 5 students."
+    condition     = alltrue([for group in var.groups : group.students >= 1 && floor(group.students) == group.students])
+    error_message = "A group must have at least 1 student, as a whole number."
   }
 
   # An empty list would deploy the group nowhere, in silence
@@ -49,6 +50,15 @@ variable "groups" {
     ]) > 0
     error_message = "No group is deployed in this workspace: check the workspaces of groups.json against the workspace names of the root."
   }
+}
+
+variable "border_wan" {
+  description = "Static WAN of the border: address (CIDR) and gateway. null: DHCP"
+  type = object({
+    address = string
+    gateway = string
+  })
+  default = null
 }
 
 variable "lab" {
@@ -73,8 +83,6 @@ variable "lab" {
       group_stride = optional(number, 10)
     }), {})
     border = object({
-      wan_address = string
-      wan_gateway = string
       # Who reaches the lab from the WAN. Empty: nothing comes in, the VPN is the only way
       wan_allowed_sources = optional(list(string), [])
       cpus                = optional(number, 2)

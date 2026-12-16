@@ -1,7 +1,5 @@
 {
   "border": {
-    "wan_address": "192.168.1.51/24",
-    "wan_gateway": "192.168.1.254",
     "memory": 2048
   },
   "default_admin_user": "admin",
@@ -32,7 +30,7 @@
       "os": "linux",
       "template": "ubuntu-docker",
       "admin_password": "2CAJ_q7mOvMmyRCv7==1qjBb",
-      "memory": 2048,
+      "memory": 6144,
       "interfaces": [
         {
           "subnet": "web",

@@ -13,14 +13,7 @@ terraform {
 locals {
   groups = jsondecode(file("${var.scenario_dir}/groups.json"))
 
-  # Two borders of the same scenario share the LAN when it runs on several hosts, so each workspace
-  # may override the WAN address of lab.json
-  lab_file = jsondecode(file("${var.scenario_dir}/lab.json"))
-  lab = merge(local.lab_file, {
-    border = merge(local.lab_file.border, lookup(var.border_wan_addresses, terraform.workspace, null) == null
-      ? {}
-    : { wan_address = var.border_wan_addresses[terraform.workspace] })
-  })
+  lab = jsondecode(file("${var.scenario_dir}/lab.json"))
 
   network_names = merge(
     { wan = var.wan_network, trunk = var.trunk_portgroup },
@@ -34,6 +27,7 @@ module "topology" {
   lab         = local.lab
   groups      = local.groups
   name_prefix = var.scenario
+  border_wan  = lookup(var.border_wan, terraform.workspace, null)
 }
 
 module "network" {
