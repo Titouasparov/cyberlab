@@ -67,7 +67,7 @@ Once per ESXi. Each Packer OVA (`Deploy/packer/output/tpl-*/tpl-*.ova`) becomes 
 ESXI_PASSWORD='...' scenarios/common/Terraform/scripts/esxi/import_templates.sh <esxi_host> [datastore] [ova_dir]
 ```
 
-By hand: host client → Virtual Machines → Create / Register VM → Deploy a virtual machine from an OVF or OVA file. Name the VM exactly like the OVA (`tpl-ubuntu-web`…), thin disk, network `VM Network`, do not power it on.
+By hand: see [Import the templates](#import-the-templates) below. Name the VM exactly like the OVA (`tpl-ubuntu-web`…), thin disk, network `VM Network`, do not power it on.
 
 The vmx of step 1 point at `tpl-*.vmdk`: the datastore must then hold `tpl-<name>/tpl-<name>.vmdk`, which is what the import writes when the VM is named like the OVA.
 
@@ -75,7 +75,7 @@ The vmx of step 1 point at `tpl-*.vmdk`: the datastore must then hold `tpl-<name
 
 **Before any VM is powered on**: a VM started while its port group is missing comes up with that NIC disconnected, and stays so across reboots of the guest. On VyOS, `show interfaces` then shows `u/D` on the interface. Power the VM off and on from the ESXi (or untick and tick *Connected*) once the port group exists.
 
-In the host client → Networking:
+In the host client → Networking (details in [Create the vSwitch and the port groups](#create-the-vswitch-and-the-port-groups)):
 
 1. **Virtual switches → Add standard virtual switch**: the lab vSwitch, **with no uplink** (the lab only reaches the outside through the border). Its name is `lab_vswitch` in the scenario root (`vSwitchAirocorp` for airocorp).
 2. **Port groups → Add port group**, all on that vSwitch:
@@ -118,12 +118,7 @@ In return, **the templates must stay as they are while a clone exists**: never p
 
 ### By hand, in the host client (free license)
 
-For each VM, with the line printed by `gen_vmx.py`:
-
-1. Storage → Datastore browser → `datastore1` → **Create directory** `<vm>`.
-2. Open `tpl-<name>/`, select `tpl-<name>.vmdk` → **Copy** to `<vm>/`, **under the same name**: the vmx points at `tpl-<name>.vmdk`. The copy is made on the ESXi.
-3. In `<vm>/` → **Upload** `<vm>.vmx`.
-4. Right click on `<vm>.vmx` → **Register VM**, then power it on.
+For each VM, with the line printed by `gen_vmx.py`: create the folder `<vm>`, copy `tpl-<name>.vmdk` into it **under the same name** (the vmx points at it), upload `<vm>.vmx`, register it. Click by click in [Create a VM](#create-a-vm).
 
 The host client cannot make linked clones: each copy is a full disk, likely thick like `govc datastore.cp` (20 GB per Linux or VyOS VM, 60 GB per Windows one). Check the free space of the datastore against the number of VMs before starting.
 
@@ -147,6 +142,74 @@ On the border, the WAN address is the one of `border_wan_addresses` for the work
 ```bash
 ansible-playbook -i scenarios/$SCENARIO/ansible/inventory/ scenarios/$SCENARIO/ansible/playbooks/site.yaml --limit 'group_alpha,lab_border'
 ```
+
+## Host client only, step by step
+
+Everything the scripts do, from a browser on `https://<esxi_host>/ui`, logged in as `root`. Only step 1 (the vmx) needs your machine: hand over `/tmp/out/`, the Packer OVAs and the list of port groups.
+
+### Check the license
+
+Host → **Manage** → **Licensing**. `Evaluation Mode` (with its expiry date) or a paid edition: `clone_vms.sh` works, use it. `VMware vSphere 7 Hypervisor`: the free license, follow the steps below.
+
+### Import the templates
+
+For each template: **Virtual Machines** → **Create / Register VM**:
+
+1. *Select creation type*: **Deploy a virtual machine from an OVF or OVA file**.
+2. *Select OVF and VMDK files*: name **exactly** like the OVA (`tpl-ubuntu-web`), then drop the `.ova`.
+3. *Select storage*: `datastore1`.
+4. *Deployment options*: network mapping on `VM Network`, disk provisioning **Thin**, **untick Power on automatically**.
+5. *Ready to complete*: **Finish**. The upload shows in *Recent tasks*, at the bottom.
+
+Never power a template on: with the linked clones of `clone_vms.sh` they are the base disk of every VM, and a template that has booted has run its first boot itself.
+
+### Create the vSwitch and the port groups
+
+**Networking** → **Virtual switches** → **Add standard virtual switch**:
+
+- *vSwitch Name*: `lab_vswitch` of the scenario root (`vSwitchAirocorp`).
+- *Uplink 1*: remove it (the cross next to it). The lab has no uplink: it only reaches the outside through the border.
+- **Add**.
+
+**Networking** → **Port groups** → **Add port group**, once per line of the list of step 3:
+
+- *Name*: exactly the name of the list (`alpha-transit`).
+- *VLAN ID*: the VLAN of the list (`100`); **4095** for `<scenario>-trunk`.
+- *Virtual switch*: the lab vSwitch.
+- *Security*: inherit from vSwitch.
+- **Add**.
+
+The port groups must all exist before the first VM is powered on (see step 3).
+
+### Create a VM
+
+For each folder of `/tmp/out/`, with the line `gen_vmx.py` printed for it (`<vm>.vmx <- copy tpl-<name>/tpl-<name>.vmdk`):
+
+1. **Storage** → `datastore1` → **Datastore browser** → **Create directory**: `<vm>`.
+2. Open `tpl-<name>/`, select `tpl-<name>.vmdk` → **Copy** → destination `<vm>/`, **same name** `tpl-<name>.vmdk`. The copy runs on the ESXi (*Recent tasks*).
+3. Open `<vm>/` → **Upload** → `<vm>.vmx`.
+4. Close the browser. **Virtual Machines** → **Create / Register VM** → **Register an existing virtual machine** → **Select one or more virtual machines, a datastore or a directory** → `<vm>/<vm>.vmx` → **Finish**.
+
+At the first copy, check the space it takes: **Datastore browser** → `<vm>/` shows the size of `tpl-<name>.vmdk`, and the VM's **Edit settings** → *Hard disk 1* → *Type* says thin or thick. A thick copy takes the full size of the template's disk (20 GB for Linux and VyOS, 60 GB for Windows): count it against the free space of `datastore1` (**Storage** → **Datastores**) before creating the others.
+
+### Power on and check
+
+Power on in this order, so that each VM finds its gateway and its domain:
+
+1. the border (`<scenario>-border`);
+2. the group routers (`<group>-router`);
+3. the domain controllers (`<group>-dc01`);
+4. the other machines.
+
+Select the VMs → **Power on**. Within a minute or two, each VM's page shows the hostname and addresses reported by the VMware Tools, under *General Information*: they must match the vmx. The Windows VMs reboot once at their first boot (Cloudbase-Init renames them).
+
+If a VM has no address on a NIC: **Edit settings** → that *Network adapter* → its port group must be the one of the vmx and **Connected** ticked; if the port group was created after the power on, **Power off** then **Power on** (a reboot of the guest is not enough). On VyOS, `show interfaces` must show `u/u`.
+
+Once Ansible has run (step 5), the lab is ready.
+
+### Delete a lab
+
+Select its VMs → **Power off** → **Delete** (Actions menu). Delete removes the folder `<vm>/` with its copied disk; the templates stay. Remove then the port groups and the vSwitch in **Networking**, if nothing else uses them.
 
 ## When the templates change
 
