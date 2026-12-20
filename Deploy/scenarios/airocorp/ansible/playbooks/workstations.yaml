@@ -25,7 +25,7 @@
     - name: Domain accounts allowed to open an RDP session
       ansible.windows.win_group_membership:
         name: Remote Desktop Users
-        members: "{{ remote_desktop_users | map('regex_replace', '^', domain_short_name ~ '\\\\') | list }}"
+        members: "{{ remote_desktop_users | map('regex_replace', '^', domain_short_name ~ '\\\\') | list }}" # \\\\ because yaml escape + jinja
         state: present
       when: remote_desktop_users | default([]) | length > 0
 

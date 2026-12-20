@@ -100,8 +100,8 @@ the identical outputs and never connects. Read them from a plan, never apply:
 OFF=scenarios/$SCENARIO/terraform/providers/offline
 terraform -chdir=$OFF init
 # -out and the plan file are relative to the -chdir directory, so no $OFF prefix here
-terraform -chdir=$OFF plan -out=plan.bin
-terraform -chdir=$OFF show -json plan.bin | jq '.output_changes.vmx.after' > /tmp/vmx.json
+terraform -chdir=$OFF apply --refresh-only
+terraform -chdir=$OFF output -json vmx > /tmp/vmx.json
 scenarios/common/Terraform/scripts/esxi/gen_vmx.py /tmp/vmx.json /tmp/out/$SCENARIO/
 ```
 
