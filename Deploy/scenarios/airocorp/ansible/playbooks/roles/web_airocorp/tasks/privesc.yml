@@ -4,10 +4,17 @@
     shell: /bin/bash
     create_home: true
 
-- name: 23b. vim, for the intended sudo privesc of {{ web_backup_user }}
+- name: 23b. Look for {{ web_backup_sudo_binary }}
+  ansible.builtin.stat:
+    path: "{{ web_backup_sudo_binary }}"
+  register: web_backup_sudo_stat
+
+# The package is named after the binary (vim); awk or find are already there
+- name: 23b. {{ web_backup_sudo_binary | basename }}, for the intended sudo privesc of {{ web_backup_user }}
   ansible.builtin.apt:
-    name: vim
+    name: "{{ web_backup_sudo_binary | basename }}"
     state: present
+  when: not web_backup_sudo_stat.stat.exists
 
 - name: 23c. {{ web_backup_user }} may run {{ web_backup_sudo_binary }} as root without a password
   ansible.builtin.copy:
@@ -25,6 +32,7 @@
     owner: "{{ web_backup_user }}"
     group: "{{ web_backup_user }}"
     mode: "0644"
+  when: web_privesc_user_method == 'cron'
 
 - name: 24. Create the backup directory
   ansible.builtin.file:
@@ -33,6 +41,7 @@
     owner: root
     group: "{{ web_backup_user }}"
     mode: '0777'
+  when: web_privesc_user_method == 'cron'
 
 - name: 25. Create the backup script file
   ansible.builtin.copy:
@@ -43,6 +52,7 @@
     content: |
       #!/bin/bash
       /usr/bin/tar --warning=no-file-changed -czf {{ web_backup_path }} -C {{ web_root | dirname }} {{ web_root | basename }} >> {{ web_backup_log }} 2>&1
+  when: web_privesc_user_method == 'cron'
 
 - name: 26. Back up the application every minute
   ansible.builtin.cron:
@@ -51,3 +61,4 @@
     user: "{{ web_backup_user }}"
     minute: "*"
     job: "{{ web_backup_dir }}/backup.sh"
+  when: web_privesc_user_method == 'cron'

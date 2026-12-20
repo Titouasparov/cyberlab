@@ -68,6 +68,7 @@
     mode: '0755'
 
 - name: 8. Copy and extract the Airocorp archive into the web directory
+  when: web_app == 'airocorp'
   ansible.builtin.unarchive:
     src: airocorp.tar.gz
     dest: "{{ web_root }}"
@@ -83,67 +84,9 @@
 - name: 9. Set up the database (mariadb or mssql) and its PHP driver
   ansible.builtin.include_tasks: "{{ db_engine }}_setup.yml"
 
-- name: 10. Fix ownership and permissions for the project directory
-  ansible.builtin.file:
-    path: "{{ web_root }}"
-    owner: "{{ ansible_facts['user_id'] }}"
-    group: www-data
-    recurse: true
-    mode: '0770'
-
-- name: 11. Write the .env of the application
-  ansible.builtin.template:
-    src: env.j2
-    dest: "{{ web_root }}/.env"
-    owner: "{{ ansible_facts['user_id'] }}"
-    group: www-data
-    mode: '0770'
-  no_log: true
-
-- name: 12. Install production Composer dependencies
-  community.general.composer:
-    command: install
-    working_dir: "{{ web_root }}"
-    no_dev: true
-    optimize_autoloader: true
-  environment:
-    COMPOSER_ALLOW_SUPERUSER: "1"
-
-# The ubuntu-web template already carries a Node, so it is looked for before anything is fetched
-- name: 13. Look for a Node already installed
-  ansible.builtin.command: node --version
-  register: web_node
-  changed_when: false
-  failed_when: false
-
-- name: 14. Install Node using NVM, when the machine has none recent enough
-  ansible.builtin.shell: |
-    export NVM_DIR="/root/.nvm"
-    [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-    nvm --version || (curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.8/install.sh | bash)
-    . "$NVM_DIR/nvm.sh"
-    nvm install {{ web_node_nvm_version }}
-    nvm use {{ web_node_nvm_version }}
-  args:
-    executable: /bin/bash
-    creates: /root/.nvm/versions/node
-  # The floor is what the build tools of the application need -- vite 8 wants 20.19+ or 22.12+ --
-  # not a version picked here: whatever the template carries is used as it is
-  when: web_node.rc != 0 or web_node.stdout | regex_replace('^v', '') is version(web_node_minimum, '<')
-
-- name: 15. Install Node dependencies and build frontend assets
-  ansible.builtin.shell: |
-    export NVM_DIR="/root/.nvm"
-    # Only when NVM provided the Node: with the one of the template it is already on PATH
-    # `|| true`: an NVM left by an earlier run may hold another version, and the Node of the
-    # template is on PATH anyway
-    [ -s "$NVM_DIR/nvm.sh" ] && { \. "$NVM_DIR/nvm.sh"; nvm use {{ web_node_nvm_version }} || true; }
-    # The lockfile is kept when the archive ships one, so two deployments build the same assets
-    if [ -f package-lock.json ]; then npm ci; else npm install; fi
-    npm run build
-  args:
-    chdir: "{{ web_root }}"
-    executable: /bin/bash
+# include (not import): web_app comes from the inventory or the session file
+- name: 10. Deploy the application ({{ web_app }})
+  ansible.builtin.include_tasks: "app_{{ web_app }}.yml"
 
 - name: 16. Create directory for self-signed SSL certificates
   ansible.builtin.file:
@@ -181,35 +124,6 @@
   args:
     creates: "/etc/apache2/sites-enabled/{{ app_name }}.conf"
   notify: Restart Apache
-
-- name: 21. Look at the public/storage link
-  ansible.builtin.stat:
-    path: "{{ web_root }}/public/storage"
-    follow: false
-  register: web_storage_link
-
-# A host deployed before public/storage was excluded still carries the link of the build machine
-# (/home/dev/airocorp/storage/app/public). It dangles here, and artisan storage:link fails on a path
-# that already exists, so the stale link goes first
-- name: 22. Remove a public/storage link that does not point into this deployment
-  ansible.builtin.file:
-    path: "{{ web_root }}/public/storage"
-    state: absent
-  when:
-    - web_storage_link.stat.exists
-    - web_storage_link.stat.islnk
-    - web_storage_link.stat.lnk_target != web_root ~ '/storage/app/public'
-
-- name: 23. Create Laravel storage symbolic link
-  ansible.builtin.command: php artisan storage:link
-  args:
-    chdir: "{{ web_root }}"
-    creates: "{{ web_root }}/public/storage"
-
-- name: 24. Run database migrations and seeders
-  ansible.builtin.command: php artisan migrate:fresh --seed --force
-  args:
-    chdir: "{{ web_root }}"
 
 - name : privesc
   ansible.builtin.include_tasks: "privesc.yml"

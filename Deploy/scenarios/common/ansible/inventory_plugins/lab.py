@@ -147,7 +147,7 @@ class InventoryModule(BaseInventoryPlugin):
             else:
                 self.display.warning(f"{hostname}: pure DHCP lease on its first NIC, no ansible_host")
             if vm["group"]:
-                self.add_to_group(hostname, f"group_{vm['group']}")
+                self.add_to_group(hostname, f"group_{vm['group']}") # group_<group_name> (ex: group_a380)
 
             if vm["kind"] == "border":
                 for key, value in self.border_vars(facts).items():

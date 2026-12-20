@@ -1,0 +1,9 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Remote Mouse 3.007 (last build before 3.008, CVE-2021-35448), installer shipped in files/
+remote_mouse_installer: RemoteMouse-3.007.exe
+remote_mouse_installer_sha256: 90897bda25edf184107f91c3e3fda7d7996ef13ff11f5b5306ee72b5f17f074c
+remote_mouse_exe: C:\Program Files (x86)\Remote Mouse\RemoteMouse.exe
+# Script of the logon task, which starts the GUI as SYSTEM on the desktop of the user
+remote_mouse_launcher: C:\Windows\RemoteMouse\Start-RemoteMouse.ps1
+remote_mouse_task: Remote Mouse

@@ -82,10 +82,12 @@
         path: "{{ user.path }}"
         groups:
           add: "{{ user.groups | default([]) }}"
+        spn:
+          add: "{{ user.spns | default([]) }}"
         domain_username: "{{ domain_username }}"
         domain_password: "{{ domain_password }}"
         state: present
-      loop: "{{ additional_domain_users | default([]) }}"
+      loop: "{{ additional_domain_users | default([]) + session_domain_users | default([]) }}"
       loop_control:
         loop_var: user
         label: "{{ user.identity }} ({{ user.groups | default([]) | join(', ') }})"

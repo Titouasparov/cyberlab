@@ -1,6 +1,9 @@
 domain_name: "airocorp.local"
 domain_group: "{{ group_names | select('match', '^.+_domain$') | first }}"
 domain_password: "Cy83rc0rp!D0m@inAdmin2027!"
+# Password reset onto svc-backup; overridden per exam session so a hash dumped in one
+# session (DCSync) does not open the account in the next
+svc_backup_password: "svcB@ckupIsVeryDanger0us"
 
 # Group managed service accounts, created on the DC by the ad_gmsa role
 gmsa_accounts:
@@ -26,7 +29,7 @@ security_groups:
 
 additional_domain_users:
   - identity: svc-backup
-    password: svcB@ckupIsVeryDanger0us
+    password: "{{ svc_backup_password }}"
     path: "OU=Service Accounts,{{ domain_dn }}"
     groups: [SG_Backup_operators]
     password_never_expires: true
@@ -68,8 +71,3 @@ ad_acls:
 
 
 
-# airocorp db
-db_name: airocorp
-db_user: app_airocorp
-db_password: "Air0cxrp!2026"
-db_engine: mssql

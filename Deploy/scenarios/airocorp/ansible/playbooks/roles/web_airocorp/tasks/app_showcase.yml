@@ -1,0 +1,104 @@
+---
+# AiroCorp showcase site, the application of the resit session (plain PHP on SQL Server).
+# Intended path: the careers form writes the document under the path sent by the client
+# (full_path), so ../ leaves the upload folder. The .ssh folder of the webmaster
+# (web_backup_user) is writable by www-data and sshd does not check its modes: an
+# authorized_keys dropped there opens SSH as that user, who owns the site and reads
+# config/database.php and its SQL Server login. The web root itself is not writable by
+# www-data: no web shell
+- name: Assert that the site runs on SQL Server
+  ansible.builtin.assert:
+    that: db_engine == 'mssql'
+    fail_msg: the showcase site only knows SQL Server (db_engine mssql)
+    quiet: true
+
+- name: Create the webmaster, who owns the site
+  ansible.builtin.user:
+    name: "{{ web_backup_user }}"
+    shell: /bin/bash
+    create_home: true
+
+- name: Copy the site
+  ansible.builtin.copy:
+    src: showcase/
+    dest: "{{ web_root }}/"
+    owner: "{{ web_backup_user }}"
+    group: www-data
+    mode: "0640"
+    directory_mode: "0750"
+
+- name: Create the configuration folder
+  ansible.builtin.file:
+    path: "{{ web_root }}/config"
+    state: directory
+    owner: "{{ web_backup_user }}"
+    group: www-data
+    mode: "0750"
+
+- name: Write the database configuration of the site
+  ansible.builtin.template:
+    src: showcase_database.php.j2
+    dest: "{{ web_root }}/config/database.php"
+    owner: "{{ web_backup_user }}"
+    group: www-data
+    mode: "0640"
+  no_log: true
+
+- name: Create the upload folder, outside the web root
+  ansible.builtin.file:
+    path: /var/www/uploads
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: "0770"
+
+# Ubuntu homes are 0750: www-data must be able to cross it to reach .ssh
+- name: The home of the webmaster can be crossed
+  ansible.builtin.file:
+    path: "/home/{{ web_backup_user }}"
+    state: directory
+    mode: "0751"
+
+# The upload service used to drop the deploy keys: the group of www-data may write there
+- name: The .ssh folder of the webmaster is writable by www-data
+  ansible.builtin.file:
+    path: "/home/{{ web_backup_user }}/.ssh"
+    state: directory
+    owner: "{{ web_backup_user }}"
+    group: www-data
+    mode: "0770"
+
+# The apache2 unit of Ubuntu mounts /home read-only (ProtectHome): the deploy hook needed that
+# folder writable
+- name: Create the drop-in folder of the apache2 unit
+  ansible.builtin.file:
+    path: /etc/systemd/system/apache2.service.d
+    state: directory
+    mode: "0755"
+
+- name: Apache may write in the .ssh folder of the webmaster
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/apache2.service.d/webmaster.conf
+    content: |
+      [Service]
+      ReadWritePaths=/home/{{ web_backup_user }}/.ssh
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Apache
+
+# Otherwise sshd refuses an authorized_keys in a folder its group may write
+- name: sshd does not check the modes of the home folders
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/50-strictmodes.conf
+    content: "StrictModes no\n"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart sshd
+
+- name: Create the tables and the content of the site
+  ansible.builtin.command:
+    cmd: php setup.php
+    chdir: "{{ web_root }}"
+  changed_when: false

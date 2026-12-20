@@ -1,0 +1,69 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Remote Mouse whose GUI runs as SYSTEM on the desktop of whoever logs on: its settings open a
+# file dialog (Image Transfer Folder > Change...) from which cmd.exe starts as SYSTEM.
+# The service of the installer starts the GUI in a fixed session, not in the one of the user
+# (RDP): it is disabled, and a logon task starts the GUI in the session that opens instead.
+- name: Copy the Remote Mouse installer
+  ansible.windows.win_copy:
+    src: "{{ remote_mouse_installer }}"
+    dest: C:\Windows\Temp\{{ remote_mouse_installer }}
+
+- name: Check the installer
+  ansible.windows.win_stat:
+    path: C:\Windows\Temp\{{ remote_mouse_installer }}
+    get_checksum: true
+    checksum_algorithm: sha256
+  register: remote_mouse_installer_stat
+  failed_when: remote_mouse_installer_stat.stat.checksum != remote_mouse_installer_sha256
+
+- name: Install Remote Mouse
+  ansible.windows.win_package:
+    path: C:\Windows\Temp\{{ remote_mouse_installer }}
+    arguments: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+    creates_path: "{{ remote_mouse_exe }}"
+    state: present
+
+- name: Disable the service of Remote Mouse, it starts the GUI in the wrong session
+  ansible.windows.win_service:
+    name: RemoteMouseService
+    start_mode: disabled
+    state: stopped
+
+- name: Stop the GUI started by the installer or the service
+  ansible.windows.win_shell: |
+    $p = Get-Process -Name RemoteMouse, RemoteMouseCore -ErrorAction SilentlyContinue
+    if ($p) { $p | Stop-Process -Force; 'stopped' }
+    exit 0
+  register: remote_mouse_stop
+  changed_when: "'stopped' in remote_mouse_stop.stdout"
+
+# A GUI started from the shortcut runs as the user and cannot bind the ports of the server
+- name: Remove the desktop shortcut of Remote Mouse
+  ansible.windows.win_file:
+    path: C:\Users\Public\Desktop\Remote Mouse.lnk
+    state: absent
+
+- name: Create the folder of the logon script
+  ansible.windows.win_file:
+    path: "{{ remote_mouse_launcher | win_dirname }}"
+    state: directory
+
+- name: Copy the logon script
+  ansible.windows.win_copy:
+    src: Start-RemoteMouse.ps1
+    dest: "{{ remote_mouse_launcher }}"
+
+- name: Start the GUI as SYSTEM in the session of each user who logs on
+  community.windows.win_scheduled_task:
+    name: "{{ remote_mouse_task }}"
+    description: Starts Remote Mouse on the desktop of the user
+    actions:
+      - path: powershell.exe
+        arguments: -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{{ remote_mouse_launcher }}" -Path "{{ remote_mouse_exe }}"
+    triggers:
+      - type: logon
+    username: SYSTEM
+    run_level: highest
+    state: present
+    enabled: true

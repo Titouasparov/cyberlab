@@ -19,3 +19,8 @@ ad_name: "{{ lab_hostname | default(inventory_hostname) | upper }}"
 ad_account: "{{ ad_name }}$"
 # For Kerberos and for anything a client connects to by name
 ad_fqdn: "{{ ad_name | lower }}.{{ domain_name | default('') }}"
+
+# Database of the web app: read by the web server (.env) and by the SQL Server (login, impersonation)
+db_name: airocorp
+db_user: app_airocorp
+db_password: "Air0cxrp!2026"

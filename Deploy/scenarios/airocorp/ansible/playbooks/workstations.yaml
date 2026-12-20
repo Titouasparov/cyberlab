@@ -22,6 +22,13 @@
         state: present
         enabled: true
 
+    - name: Domain accounts allowed to open an RDP session
+      ansible.windows.win_group_membership:
+        name: Remote Desktop Users
+        members: "{{ remote_desktop_users | map('regex_replace', '^', domain_short_name ~ '\\\\') | list }}"
+        state: present
+      when: remote_desktop_users | default([]) | length > 0
+
     # In a VM, sleep cuts the network: RDP sessions and Ansible lose the machine.
     # Policy keys (as the GPO writes them): they win over the active power plan. 0 = never
     - name: Never sleep, hibernate nor turn the display off
@@ -89,3 +96,9 @@
         keepass_user: "{{ workstation_users.1.name }}"
         keepass_password: "{{ workstation_users.1.password }}"
         keepass_database_src: "{{ playbook_dir }}/../airocorp_management.kdbx"
+
+
+    - name: Remote Mouse, the way to SYSTEM on the workstation
+      ansible.builtin.include_role:
+        name: cyberlab.windows.remote_mouse
+      when: remote_mouse_enabled | default(false)

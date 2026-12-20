@@ -584,13 +584,13 @@ Recreate specific VMs. The address takes the key `<group>/<machine>` on the modu
 On ESXi:
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi apply -var-file=/tmp/vars.json -replace='module.vm["alpha/sql01"].terraform_data.vm' -replace='module.vm["alpha/wks01"].terraform_data.vm'; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi apply -var-file=/tmp/vars.json -replace='module.vm["a380/sql01"].terraform_data.vm' -replace='module.vm["a380/wks01"].terraform_data.vm'; rm -f /tmp/vars.json
 ```
 
 On Proxmox (`module.linux` or `module.windows`):
 
 ```bash
-sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/proxmox/02-vms apply -var-file=/tmp/vars.json -replace='module.linux["alpha/dmz01"].proxmox_virtual_environment_vm.linux_vm' -replace='module.windows["alpha/sql01"].proxmox_virtual_environment_vm.windows_vm'; rm -f /tmp/vars.json
+sops --output-type json -d secrets.enc.yaml > /tmp/vars.json && terraform -chdir=scenarios/$SCENARIO/terraform/providers/proxmox/02-vms apply -var-file=/tmp/vars.json -replace='module.linux["a380/dmz01"].proxmox_virtual_environment_vm.linux_vm' -replace='module.windows["a380/sql01"].proxmox_virtual_environment_vm.windows_vm'; rm -f /tmp/vars.json
 ```
 
 List the addresses:

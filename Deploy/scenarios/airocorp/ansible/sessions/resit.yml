@@ -1,0 +1,41 @@
+# Resit session of airocorp: same lab and same way to Domain Admin, but another way into the
+# workstation and other secrets. Deploy it on fresh VMs, with this file on every playbook:
+#   ansible-playbook ... -e @scenarios/airocorp/ansible/sessions/resit.yml
+lab_session: resit
+
+# Another web app on the DMZ: showcase site whose careers form has a path traversal. A key
+# dropped in ~matthew/.ssh/authorized_keys opens SSH, and matthew reads the SQL Server login
+# (app_airocorp, impersonation of sa kept, another password) in config/database.php
+web_app: showcase
+web_root: /var/www/html/showcase
+db_password: "WbpmP3Znqq!26"
+
+# AD accounts of the path to Domain Admin: other passwords, so the NTDS hashes a student
+# dumped in the main session do not reopen Administrator or svc-backup here
+domain_password: "RsozZMQelLyY!28"
+svc_backup_password: "BklLuw6zoYJoeX!r2"
+
+# DMZ: no backup cron, matthew may run awk as root (GTFOBins)
+web_privesc_user_method: none
+web_backup_sudo_binary: /usr/bin/awk
+
+# Workstation: no admin session, no CredSSP, nobody in LA_<WKS>
+winrm_sessions: []
+local_admin_accounts: []
+
+# Kerberoastable account that may open an RDP session on the workstation
+session_domain_users:
+  - identity: svc-rdsupport
+    password: "Password1"
+    path: "OU=IT,OU=Departments,{{ domain_dn }}"
+    spns: ["HTTP/support.{{ domain_name }}"]
+    password_never_expires: true
+remote_desktop_users: [svc-rdsupport]
+remote_mouse_enabled: true
+
+workstation_users:
+  - name: svc-rdsupport
+    password: "Password1"
+  - name: omccormick
+    password: "#t2y7pgwF!ah"
+keepass_database_dest: Desktop\database.kdbx

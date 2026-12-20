@@ -1,0 +1,11 @@
+<?php
+// SQL Server of the site
+return [
+    'host' => '{{ web_db.host }}',
+    'port' => {{ web_db.port }},
+    'database' => '{{ db_name }}',
+    'username' => '{{ db_user }}',
+    'password' => '{{ db_password }}',
+    'encrypt' => 'yes',
+    'trust_server_certificate' => 'yes',
+];

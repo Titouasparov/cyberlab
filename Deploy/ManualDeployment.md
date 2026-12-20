@@ -26,7 +26,7 @@ ovftool goes through HTTPS like the host client: it works with any license.
 
 | | airocorp | iticket |
 |---|---|---|
-| Groups × students | 6 × 3 (`anonyglous`, `lazasparus`, `mitnic`, `snoren`, `hackatrus`, `alpha`) | 1 × 18 (`web`) |
+| Groups × students | 6 × 3 (`a220`, `a320`, `a330`, `a340`, `a350`, `a380`) | 1 × 18 (`web`) |
 | VMs | 31: border, then per group `router`, `dc01`, `sql01`, `wks01`, `dmz01` | 3: border, `web-web01`, `web-web02` |
 | Templates | `tpl-vyos-router`, `tpl-ubuntu-web`, `tpl-win2022-server`, `tpl-win2022-mssql`, `tpl-win2022-enterprise` | `tpl-vyos-router`, `tpl-ubuntu-docker` |
 | RAM / vCPU of the VMs | 98 GB / 62 | 14 GB / 6 (6 GB per `web` VM, for its 3 stacks) |
@@ -55,15 +55,15 @@ The workspace does more than name a host:
 
 - the groups deployed are the ones whose `workspaces` in `groups.json` name it (all of them without the attribute). airocorp only lists `esxi1`
 - the MACs are derived from it: keep the same workspace for the whole deployment, Ansible included
-- the provider connects to `esxi_hosts.<workspace>` of `secrets.enc.yaml` as soon as Terraform runs, even with nothing to create: that entry must point to **an ESXi reachable over SSH**. A mock entry can be created if we just want to refresh the state:
+- the provider connects to `esxi_hosts.<workspace>` of `secrets.enc.yaml` as soon as Terraform runs, even with nothing to create: that entry must point to **an ESXi reachable over SSH**. A mock or unreachable entry (e.g. `127.0.0.1`, `test`/`test`) does **not** work: the provider probes the host with ESXi commands and stops on `Failed to connect to esxi host`. To generate the vmx with **no ESXi at all**, use the offline generator instead (see [Generate the vmx without an ESXi](#generate-the-vmx-without-an-esxi) below).
 
-ex:
+ex (a real, SSH-reachable ESXi):
 ```yaml
 esxi_hosts:
    esxi1:
-      username: test
-      password: test
-      esxi_host: 192.168.1.10
+      username: root
+      password: <password>
+      esxi_host: 192.168.1.144
 ```
 
 Choose the WAN of the border (address used to reach internet + gateway). Without a `border_wan` entry for the workspace in `$ROOT/variables.auto.tfvars`, the border takes its WAN address from DHCP (see [Border WAN on DHCP](Deployment.md#border-wan-on-dhcp)). With one, it is static:
@@ -89,6 +89,23 @@ generate the full .vmx files:
 ```bash
 scenarios/common/Terraform/scripts/esxi/gen_vmx.py /tmp/vmx.json /tmp/out/$SCENARIO/
 ```
+
+### Generate the vmx without an ESXi
+
+The `esxi` root above always connects (its `network` module creates `esxi_*` resources). To produce the
+same vmx on a machine with no ESXi (a dev box, CI), use the provider-less `offline` root: it computes
+the identical outputs and never connects. Read them from a plan, never apply:
+
+```bash
+OFF=scenarios/$SCENARIO/terraform/providers/offline
+terraform -chdir=$OFF init
+terraform -chdir=$OFF plan -out=$OFF/plan.bin
+terraform -chdir=$OFF show -json $OFF/plan.bin | jq '.output_changes.vmx.after' > /tmp/vmx.json
+scenarios/common/Terraform/scripts/esxi/gen_vmx.py /tmp/vmx.json /tmp/out/$SCENARIO/
+```
+
+The lab facts for the Ansible inventory come out the same way: `jq '.output_changes.lab.after'`. This
+root needs no `secrets.enc.yaml`. The real deployment still runs against `providers/esxi`.
 
 It writes `/tmp/out/<scenario>/<vm>/<vm>.vmx` and prints the template disk of each VM:
 
@@ -145,7 +162,7 @@ In the host client → **Networking**:
 | Port group | VLAN ID | Attached to |
 |---|---|---|
 | trunk (`airocorp-trunk`, `iticket-trunk`) | **4095** (all VLANs) | border `eth1`, which carries one VIF per group |
-| `<group>-<subnet>` (`alpha-dmz`, `web-web`) | `<group id> × 100 + <subnet id>` | group router and machines |
+| `<group>-<subnet>` (`a380-dmz`, `web-web`) | `<group id> × 100 + <subnet id>` | group router and machines |
 
 The border's `eth0` goes on `VM Network`, the network of the ESXi that leads to the LAN.
 
@@ -153,12 +170,12 @@ airocorp:
 
 | Group | transit | dmz | intra |
 |---|---|---|---|
-| `anonyglous` | 100 | 101 | 102 |
-| `lazasparus` | 200 | 201 | 202 |
-| `mitnic` | 300 | 301 | 302 |
-| `snoren` | 400 | 401 | 402 |
-| `hackatrus` | 500 | 501 | 502 |
-| `alpha` | 600 | 601 | 602 |
+| `a220` | 100 | 101 | 102 |
+| `a320` | 200 | 201 | 202 |
+| `a330` | 300 | 301 | 302 |
+| `a340` | 400 | 401 | 402 |
+| `a350` | 500 | 501 | 502 |
+| `a380` | 600 | 601 | 602 |
 
 iticket: `web-web`, VLAN 101.
 
@@ -268,7 +285,7 @@ Then the steps of [Deployment.md](Deployment.md#4---populate-vms), in order:
    ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/site.yaml
    ```
 
-   Add `--limit 'group_alpha,lab_border'` to deploy some groups only.
+   Add `--limit 'group_a380,lab_border'` to deploy some groups only.
 
 5. [Close the internet](Deployment.md#close-the-internet):
 
@@ -313,7 +330,7 @@ for vm in $(cat /tmp/vms.txt); do govc snapshot.create -vm "$vm" base && govc vm
 To reset a machine, or every machine but the border:
 
 ```bash
-govc snapshot.revert -vm alpha-wks01 base && govc vm.power -on alpha-wks01
+govc snapshot.revert -vm a380-wks01 base && govc vm.power -on a380-wks01
 ```
 
 ```bash

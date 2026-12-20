@@ -63,6 +63,7 @@
 # The sqlsrv options of the application are commented out: without them the ODBC driver 18 refuses
 # the self-signed certificate of SQL Server (DB_ENCRYPT / DB_TRUST_SERVER_CERTIFICATE in the .env)
 - name: Let the .env set the encryption of the SQL Server connection
+  when: web_app == 'airocorp'
   ansible.builtin.replace:
     path: "{{ web_root }}/config/database.php"
     regexp: "^(\\s*)// ('{{ item }}' => env)"

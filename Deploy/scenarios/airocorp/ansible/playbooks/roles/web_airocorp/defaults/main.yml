@@ -12,6 +12,9 @@ app_key: "base64:yXT0JtMpgYaqgSzhjmoOR0EZBwAcwRE1puKo/CKwMjQ="
 # Database: mariadb (local, created by this role) or mssql (the SQL Server of the lab, mssql role).
 # db_name, db_user and db_password come from the inventory
 db_engine: mariadb
+# Application deployed: airocorp (Laravel, main session) or showcase (site of the resit session,
+# SQL Server only)
+web_app: airocorp
 
 # db_engine mssql: versions of PIE and of the Microsoft sqlsrv / pdo_sqlsrv extensions
 web_pie_version: "1.5.5"
@@ -23,6 +26,9 @@ web_backup_path: "{{ web_backup_dir }}/{{ app_name }}.tar.gz"
 web_backup_log: /var/log/{{ app_name }}-backup.log
 web_backup_user: "{{ flags_user_linux_owner }}"
 web_backup_sudo_binary: /usr/bin/vim
+# www-data -> web_backup_user: cron (writable backup script run every minute), or none when the
+# application gives that user itself (showcase: SSH key dropped by the upload)
+web_privesc_user_method: cron
 
 # Lowest Node the frontend build accepts: vite 8 requires 20.19+ or 22.12+. The ubuntu-web template
 # carries the one of the distribution, and NVM is only used when that is older than this

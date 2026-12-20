@@ -1,6 +1,3 @@
-db_name: airocorp
-db_user: app_airocorp
-db_password: "Air0cxrp!2026"
 db_engine: mssql
 
 # Was a default of the web_airocorp role only, which puts it out of scope for every other role.

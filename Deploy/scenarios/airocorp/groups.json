@@ -1,8 +1,8 @@
 {
-  "anonyglous": { "id": 1, "students": 3, "workspaces":["esxi1"] },
-  "lazasparus": {"id":2, "students": 3,"workspaces":["esxi1"]},
-  "mitnic": {"id":3, "students": 3,"workspaces":["esxi1"]},
-  "snoren": {"id":4, "students": 3,"workspaces":["esxi1"]},
-  "hackatrus": {"id":5, "students": 3,"workspaces":["esxi1"]},
-  "alpha": {"id":6, "students": 3,"workspaces":["esxi1"]}
+  "a220": { "id": 1, "students": 3, "workspaces": ["esxi1"] },
+  "a320": { "id": 2, "students": 3, "workspaces": ["esxi1"] },
+  "a330": { "id": 3, "students": 3, "workspaces": ["esxi1"] },
+  "a340": { "id": 4, "students": 3, "workspaces": ["esxi1"] },
+  "a350": { "id": 5, "students": 3, "workspaces": ["esxi1"] },
+  "a380": { "id": 6, "students": 3, "workspaces": ["esxi1"] }
 }
