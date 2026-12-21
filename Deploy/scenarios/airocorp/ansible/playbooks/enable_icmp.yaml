@@ -2,6 +2,16 @@
 - name: Open firewall for ICMP requests
   hosts: windows_hosts
   tasks:
-    - name: Enable the ICMP v4 IN rule
+    - name: Allow inbound ICMPv4 echo request (ping)
       community.windows.win_firewall_rule:
         name: FPS-ICMP4-ERQ-In
+        enabled: yes
+        action: allow
+        direction: in
+        protocol: icmpv4
+        icmp_type_code: '8:*'
+        profiles:
+          - domain
+          - private
+          - public
+        state: present

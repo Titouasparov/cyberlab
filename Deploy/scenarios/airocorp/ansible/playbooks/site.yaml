@@ -10,6 +10,9 @@
 - name: Domain members
   ansible.builtin.import_playbook: domain_join.yaml
 
+- name: Enable ICMP (ping)
+  ansible.builtin.import_playbook: enable_icmp.yaml
+
 - name: Workstations
   ansible.builtin.import_playbook: workstations.yaml
 
