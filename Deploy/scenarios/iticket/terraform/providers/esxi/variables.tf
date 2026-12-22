@@ -30,3 +30,9 @@ variable "wan_network" {
   type    = string
   default = "VM Network"
 }
+
+variable "create_network" {
+  description = "Let Terraform create the vSwitch and port groups. Set false when they already exist on the ESXi and must stay out of the state."
+  type        = bool
+  default     = true
+}

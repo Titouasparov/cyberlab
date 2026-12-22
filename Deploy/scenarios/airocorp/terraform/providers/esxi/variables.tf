@@ -25,3 +25,9 @@ variable "templates" {
   description = "Template key used in lab.json => name of the template VM on the ESXi"
   type        = map(string)
 }
+
+variable "create_network" {
+  description = "Let Terraform create the vSwitch and port groups. Set false when they already exist on the ESXi and must stay out of the state."
+  type        = bool
+  default     = true
+}

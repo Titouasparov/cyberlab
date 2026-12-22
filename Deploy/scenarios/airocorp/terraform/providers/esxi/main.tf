@@ -34,4 +34,5 @@ module "lab" {
   trunk_portgroup = "airocorp-trunk"
   templates       = var.templates
   border_wan      = var.border_wan
+  create_network  = var.create_network
 }

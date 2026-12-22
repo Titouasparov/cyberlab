@@ -35,4 +35,5 @@ module "lab" {
   trunk_portgroup = "iticket-trunk"
   lab_vswitch     = "vSwitchITicket"
   border_wan      = var.border_wan
+  create_network  = var.create_network
 }

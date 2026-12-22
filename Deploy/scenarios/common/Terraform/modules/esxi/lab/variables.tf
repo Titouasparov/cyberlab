@@ -36,6 +36,12 @@ variable "templates" {
   type        = map(string)
 }
 
+variable "create_network" {
+  description = "Let Terraform create the vSwitch and port groups. Set false when they already exist on the ESXi and must not be managed: the VMs still clone over SSH and attach to the existing port groups by name."
+  type        = bool
+  default     = true
+}
+
 variable "lab_vswitch" {
   type    = string
   default = "vSwitchLab"

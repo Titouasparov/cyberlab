@@ -31,6 +31,7 @@ module "topology" {
 }
 
 module "network" {
+  count  = var.create_network ? 1 : 0
   source = "../network"
 
   vswitch_name    = var.lab_vswitch
