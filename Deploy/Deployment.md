@@ -402,6 +402,8 @@ terraform -chdir=scenarios/$SCENARIO/terraform/providers/esxi output -json lab |
 ANSIBLE_CONFIG=scenarios/common/ansible/ansible.cfg ansible-playbook -i scenarios/common/ansible/inventory -i scenarios/$SCENARIO/ansible/inventory scenarios/$SCENARIO/ansible/playbooks/site.yaml
 ```
 
+Resit session (airocorp): add `-e @scenarios/airocorp/ansible/sessions/resit.yml` to the command, on fresh VMs. See `scenarios/airocorp/ansible/sessions/README.md`.
+
 ### dc
 
 Creates the forest of each domain on its DC. The settings of a domain (`domain_name`, `domain_password`, gMSAs…) are in `inventory/group_vars/<domain>_domain.yaml`.

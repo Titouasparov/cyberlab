@@ -1,4 +1,5 @@
 datastore = "datastore1"
+create_network = false
 
 
 templates = {
