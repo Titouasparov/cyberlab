@@ -28,6 +28,27 @@ rm -f /tmp/composer-setup.php
 # falls back to NVM when it does not find a recent enough node
 apt-get install -y --no-install-recommends nodejs npm
 
+# --- MSSQL client: ODBC driver 18 + PHP sqlsrv/pdo_sqlsrv, built with PIE.
+# Same as web_airocorp/tasks/mssql_setup.yml; that task stays as an idempotent fallback.
+. /etc/os-release
+curl -fsSL -o /tmp/ms-prod.deb \
+  "https://packages.microsoft.com/config/ubuntu/${VERSION_ID}/packages-microsoft-prod.deb"
+dpkg -i /tmp/ms-prod.deb && rm -f /tmp/ms-prod.deb
+apt-get update
+
+# ODBC driver + the toolchain PIE needs to compile the C++ extensions
+ACCEPT_EULA=Y apt-get install -y --no-install-recommends \
+  msodbcsql18 unixodbc-dev php8.5-dev g++ make
+
+# PIE (replaces PECL), then build + install the two extensions
+curl -fsSL -o /usr/local/bin/pie \
+  "https://github.com/php/pie/releases/download/1.5.5/pie.phar"
+chmod 0755 /usr/local/bin/pie
+for ext in sqlsrv pdo_sqlsrv; do
+  pie install --no-interaction --with-php-config=/usr/bin/php-config8.5 "microsoft/${ext}:5.13.3"
+done
+
 node --version
 php --version | head -1
 composer --version
+php -m | grep -E 'sqlsrv|pdo_sqlsrv'
