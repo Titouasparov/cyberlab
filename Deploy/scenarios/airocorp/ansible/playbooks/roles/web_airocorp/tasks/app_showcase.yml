@@ -1,13 +1,11 @@
 ---
 # AiroCorp showcase site, the application of the resit session (plain PHP on SQL Server).
 # Flaw: the careers form writes the document under the path sent by the client (full_path),
-# so ../ leaves the upload folder. Two intended ways to use it:
-# - SSH key: the .ssh folder of the webmaster (web_backup_user) is writable by www-data and
-#   sshd does not check its modes. An authorized_keys dropped there opens SSH as that user,
-#   who owns the site and reads config/database.php and its SQL Server login
-# - web shell: the form forgets .phtml, but the vhost does not run PHP in public/uploads. With
-#   ../shell.phtml the file lands in public/, writable by www-data, and runs as www-data, who
-#   reads config/database.php too and may drop the SSH key above to become the webmaster
+# so ../ leaves the upload folder. Intended path:
+# - the form forgets .phtml, but the vhost does not run PHP in public/uploads. With
+#   ../shell.phtml the file lands in public/, writable by www-data, and runs as www-data
+# - www-data reads config/database.php and its SQL Server login
+# - the webmaster (web_backup_user) reuses that password for the Linux account: su or SSH
 - name: Assert that the site runs on SQL Server
   ansible.builtin.assert:
     that: db_engine == 'mssql'
@@ -19,6 +17,24 @@
     name: "{{ web_backup_user }}"
     shell: /bin/bash
     create_home: true
+
+# chpasswd rather than the password argument of user: no hash library needed on the controller
+- name: The webmaster reuses the password of the database
+  ansible.builtin.command:
+    cmd: chpasswd
+    stdin: "{{ web_backup_user }}:{{ db_password }}"
+  changed_when: false
+  no_log: true
+
+# 10-: sshd keeps the first value it reads, so this one wins over the file of cloud-init
+- name: sshd accepts passwords
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-password.conf
+    content: "PasswordAuthentication yes\n"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart sshd
 
 - name: Copy the site
   ansible.builtin.copy:
@@ -63,51 +79,6 @@
     owner: www-data
     group: www-data
     mode: "0770"
-
-# Ubuntu homes are 0750: www-data must be able to cross it to reach .ssh
-- name: The home of the webmaster can be crossed
-  ansible.builtin.file:
-    path: "/home/{{ web_backup_user }}"
-    state: directory
-    mode: "0751"
-
-# The upload service used to drop the deploy keys: the group of www-data may write there
-- name: The .ssh folder of the webmaster is writable by www-data
-  ansible.builtin.file:
-    path: "/home/{{ web_backup_user }}/.ssh"
-    state: directory
-    owner: "{{ web_backup_user }}"
-    group: www-data
-    mode: "0770"
-
-# The apache2 unit of Ubuntu mounts /home read-only (ProtectHome): the deploy hook needed that
-# folder writable
-- name: Create the drop-in folder of the apache2 unit
-  ansible.builtin.file:
-    path: /etc/systemd/system/apache2.service.d
-    state: directory
-    mode: "0755"
-
-- name: Apache may write in the .ssh folder of the webmaster
-  ansible.builtin.copy:
-    dest: /etc/systemd/system/apache2.service.d/webmaster.conf
-    content: |
-      [Service]
-      ReadWritePaths=/home/{{ web_backup_user }}/.ssh
-    owner: root
-    group: root
-    mode: "0644"
-  notify: Restart Apache
-
-# Otherwise sshd refuses an authorized_keys in a folder its group may write
-- name: sshd does not check the modes of the home folders
-  ansible.builtin.copy:
-    dest: /etc/ssh/sshd_config.d/50-strictmodes.conf
-    content: "StrictModes no\n"
-    owner: root
-    group: root
-    mode: "0644"
-  notify: Restart sshd
 
 - name: Create the tables and the content of the site
   ansible.builtin.command:
