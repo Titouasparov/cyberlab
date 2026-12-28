@@ -16,6 +16,14 @@
         AllowOverride All
         Require all granted
     </Directory>
+{% if web_app == 'showcase' %}
+
+    # Documents of the careers form: served, never run
+    <Directory {{ web_root }}/public/uploads>
+        AllowOverride None
+        php_admin_flag engine off
+    </Directory>
+{% endif %}
 
     SSLEngine on
     SSLCertificateFile    {{ ssl_dir }}/fullchain.pem

@@ -1,11 +1,13 @@
 ---
 # AiroCorp showcase site, the application of the resit session (plain PHP on SQL Server).
-# Intended path: the careers form writes the document under the path sent by the client
-# (full_path), so ../ leaves the upload folder. The .ssh folder of the webmaster
-# (web_backup_user) is writable by www-data and sshd does not check its modes: an
-# authorized_keys dropped there opens SSH as that user, who owns the site and reads
-# config/database.php and its SQL Server login. The web root itself is not writable by
-# www-data: no web shell
+# Flaw: the careers form writes the document under the path sent by the client (full_path),
+# so ../ leaves the upload folder. Two intended ways to use it:
+# - SSH key: the .ssh folder of the webmaster (web_backup_user) is writable by www-data and
+#   sshd does not check its modes. An authorized_keys dropped there opens SSH as that user,
+#   who owns the site and reads config/database.php and its SQL Server login
+# - web shell: the form forgets .phtml, but the vhost does not run PHP in public/uploads. With
+#   ../shell.phtml the file lands in public/, writable by www-data, and runs as www-data, who
+#   reads config/database.php too and may drop the SSH key above to become the webmaster
 - name: Assert that the site runs on SQL Server
   ansible.builtin.assert:
     that: db_engine == 'mssql'
@@ -44,9 +46,19 @@
     mode: "0640"
   no_log: true
 
-- name: Create the upload folder, outside the web root
+# Sticky bit: www-data adds files next to the pages, but cannot replace or delete the pages.
+# directory_mode of the copy above only applies to the folders it creates
+- name: The public folder is writable by www-data
   ansible.builtin.file:
-    path: /var/www/uploads
+    path: "{{ web_root }}/public"
+    state: directory
+    owner: "{{ web_backup_user }}"
+    group: www-data
+    mode: "1770"
+
+- name: Create the upload folder, served by the site
+  ansible.builtin.file:
+    path: "{{ web_root }}/public/uploads"
     state: directory
     owner: www-data
     group: www-data

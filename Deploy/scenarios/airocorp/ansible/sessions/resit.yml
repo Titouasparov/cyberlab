@@ -4,7 +4,8 @@
 lab_session: resit
 
 # Another web app on the DMZ: showcase site whose careers form has a path traversal. A key
-# dropped in ~matthew/.ssh/authorized_keys opens SSH, and matthew reads the SQL Server login
+# dropped in ~matthew/.ssh/authorized_keys opens SSH, or a .phtml written out of uploads/ gives a
+# web shell as www-data. Both matthew and www-data read the SQL Server login
 # (app_airocorp, impersonation of sa kept, another password) in config/database.php
 web_app: showcase
 web_root: /var/www/html/showcase

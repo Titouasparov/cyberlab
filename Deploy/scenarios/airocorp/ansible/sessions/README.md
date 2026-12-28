@@ -36,8 +36,8 @@ terraform -chdir=scenarios/airocorp/terraform/providers/esxi output -json lab | 
 
 | Step | Main session | Resit (`resit.yml`) |
 |---|---|---|
-| Web app on the DMZ | `airocorp` (Laravel) | `showcase` (plain PHP site), **path traversal** on the careers upload: an `authorized_keys` dropped in `~matthew/.ssh` opens SSH |
-| DMZ user → `matthew` | writable backup cron (`www-data` → `matthew`) | the dropped SSH key gives `matthew` directly |
+| Web app on the DMZ | `airocorp` (Laravel) | `showcase` (plain PHP site), **path traversal** on the careers upload, two ways: an `authorized_keys` dropped in `~matthew/.ssh` opens SSH, or a `.phtml` written with `../` out of `uploads/` (where PHP is off) gives a web shell as `www-data` |
+| DMZ user → `matthew` | writable backup cron (`www-data` → `matthew`) | the dropped SSH key gives `matthew` directly; from the web shell, `~matthew/.ssh` is writable by `www-data` |
 | `matthew` → root | `sudo vim` (GTFOBins) | `sudo awk` (GTFOBins) |
 | SQL creds | `app_airocorp` in the `.env` | `app_airocorp` in `config/database.php`, **other password** |
 | Impersonation of `sa` | yes | yes (kept) |

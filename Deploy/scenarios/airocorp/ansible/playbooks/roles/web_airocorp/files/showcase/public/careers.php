@@ -1,9 +1,9 @@
 <?php
 require __DIR__ . '/../lib/app.php';
 
-// Outside the web root: the documents are read by the recruiters, never served
-const UPLOAD_DIR = '/var/www/uploads';
-const FORBIDDEN = ['php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'phar', 'phps', 'htaccess'];
+// Served by the site, so that the recruiters open the documents from their browser
+const UPLOAD_DIR = __DIR__ . '/uploads';
+const FORBIDDEN = ['php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phar', 'phps', 'htaccess'];
 
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
