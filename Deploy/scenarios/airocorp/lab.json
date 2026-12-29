@@ -54,6 +54,7 @@
       "os": "linux",
       "template": "ubuntu-web",
       "admin_password": "2CAJ_q7mOvMmyRCv7==1qjBb",
+      "memory": 3072,
       "interfaces": [
         {
           "subnet": "dmz",
@@ -71,7 +72,7 @@
       "os": "windows",
       "template": "winserver2022",
       "admin_password": "5dJB-HEzn7FCtbck2Ph-lX*T",
-      "memory": 4096,
+      "memory": 6144,
       "interfaces": [
         {
           "subnet": "intra",
@@ -85,7 +86,7 @@
       "os": "windows",
       "template": "winserver2022-mssql",
       "admin_password": "L0PwskV5W_JoT1RShEOBuV1j",
-      "memory": 4096,
+      "memory": 6144,
       "interfaces": [
         {
           "subnet": "intra",
@@ -99,7 +100,7 @@
       "os": "windows",
       "template": "winEnterprise",
       "admin_password": "h5SmF2N2gC1_u3R@86A7XYGi",
-      "memory": 4096,
+      "memory": 6144,
       "interfaces": [
         {
           "subnet": "intra",

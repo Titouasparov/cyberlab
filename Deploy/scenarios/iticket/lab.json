@@ -30,7 +30,7 @@
       "os": "linux",
       "template": "ubuntu-docker",
       "admin_password": "2CAJ_q7mOvMmyRCv7==1qjBb",
-      "memory": 6144,
+      "memory": 8192,
       "interfaces": [
         {
           "subnet": "web",

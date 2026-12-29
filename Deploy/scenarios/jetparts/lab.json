@@ -5,6 +5,7 @@
       "admin_count": 2
     }
   },
+  "subrouter":false,
   "router": {
     "memory": 2048,
     "students_can_reach": [
@@ -41,7 +42,7 @@
       "os": "windows",
       "template": "winserver2022",
       "admin_password": "Jp-9vTq4LwXz7RkN2bHs",
-      "memory": 4096,
+      "memory": 6144,
       "interfaces": [
         {
           "subnet": "intra",
