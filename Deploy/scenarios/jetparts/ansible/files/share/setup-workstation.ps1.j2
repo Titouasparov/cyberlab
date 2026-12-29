@@ -1,0 +1,21 @@
+# JetParts - prepares a new workstation and joins it to the domain
+# Run as administrator
+
+param(
+    [Parameter(Mandatory = $true)][string]$ComputerName
+)
+
+$domain = "{{ domain_name }}"
+$ou     = "OU=Workstations,OU=Devices,{{ domain_dn }}"
+
+# TODO: ask for the password instead of keeping it here
+$user = "{{ domain_short_name }}\svc-deploy"
+$pass = ConvertTo-SecureString "{{ svc_deploy_password }}" -AsPlainText -Force
+$cred = New-Object System.Management.Automation.PSCredential($user, $pass)
+
+Set-TimeZone -Id "Romance Standard Time"
+powercfg /change standby-timeout-ac 0
+
+Rename-Computer -NewName $ComputerName -Force
+Add-Computer -DomainName $domain -OUPath $ou -Credential $cred -Options JoinWithNewName -Force
+Restart-Computer -Force

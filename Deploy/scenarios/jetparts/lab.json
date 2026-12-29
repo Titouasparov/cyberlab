@@ -1,0 +1,54 @@
+{
+  "border": {
+    "memory": 2048,
+    "vpn": {
+      "admin_count": 2
+    }
+  },
+  "router": {
+    "memory": 2048,
+    "students_can_reach": [
+      "intra"
+    ],
+    "allowed_flows": []
+  },
+  "default_admin_user": "admin",
+  "default_admin_password": "CyberLab-2026!",
+  "addressing": {
+    "lab_range": "10.130.0.0/16",
+    "group_newbits": 4,
+    "subnet_newbits": 4,
+    "group_stride": 1
+  },
+  "dns": [
+    "1.1.1.1"
+  ],
+  "ssh_public_keys": [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO7ZFuqgbK1Do/2VjvydxQao/oTVz2hSN9GWIvpemIET cle-ansible"
+  ],
+  "subnets": {
+    "intra": {
+      "id": 2,
+      "dhcp": {
+        "start": 100,
+        "stop": 200
+      }
+    }
+  },
+  "machines": {
+    "dc01": {
+      "id": 11,
+      "os": "windows",
+      "template": "winserver2022",
+      "admin_password": "Jp-9vTq4LwXz7RkN2bHs",
+      "memory": 4096,
+      "interfaces": [
+        {
+          "subnet": "intra",
+          "host": 10
+        }
+      ],
+      "role": "jetparts_dc"
+    }
+  }
+}

@@ -1,0 +1,42 @@
+---
+# Content of the domain: OUs, users and groups (ad.json), service account, ACLs of the attack path
+- name: Content of the domain
+  hosts: domain_controllers
+
+  tasks:
+    - name: Populate the domain
+      ansible.builtin.import_role:
+        name: cyberlab.windows.ad_populate
+
+    - name: Service accounts
+      microsoft.ad.user:
+        identity: "{{ user.identity }}"
+        password: "{{ user.password }}"
+        update_password: on_create
+        password_never_expires: true
+        description: "{{ user.description | default(omit) }}"
+        path: "{{ user.path }}"
+        domain_username: "{{ domain_username }}"
+        domain_password: "{{ domain_password }}"
+        state: present
+      loop: "{{ additional_domain_users }}"
+      loop_control:
+        loop_var: user
+        label: "{{ user.identity }}"
+
+    # Built-in group: on a DC it is the one that opens WinRM
+    - name: Groups allowed to use WinRM on the DC
+      microsoft.ad.group:
+        identity: Remote Management Users
+        scope: domainlocal
+        members:
+          add: "{{ remote_management_groups }}"
+        domain_username: "{{ domain_username }}"
+        domain_password: "{{ domain_password }}"
+        state: present
+
+    # After the users and the groups: the trustees and the targets of ad_acls exist
+    - name: ACLs of the AD objects
+      ansible.builtin.import_role:
+        name: cyberlab.windows.windows_security
+        tasks_from: edit_acls

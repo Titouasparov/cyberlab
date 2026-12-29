@@ -1,0 +1,20 @@
+---
+# Configures the lab. Run lab_network.yaml (border and routers) before this playbook
+
+- name: Domain controller
+  ansible.builtin.import_playbook: domain_controllers.yaml
+
+- name: Content of the domain
+  ansible.builtin.import_playbook: ad_objects.yaml
+
+- name: Share open to the guests
+  ansible.builtin.import_playbook: guest_share.yaml
+
+- name: Maintenance task
+  ansible.builtin.import_playbook: maintenance_task.yaml
+
+- name: Enable ICMP (ping)
+  ansible.builtin.import_playbook: enable_icmp.yaml
+
+- name: Flags of the lab
+  ansible.builtin.import_playbook: flags.yaml

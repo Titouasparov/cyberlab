@@ -1,0 +1,45 @@
+domain_name: "jetparts.local"
+domain_password: "J3tP@rts!Dom4in-Adm1n#2027"
+
+# Step 1: password written in the script of the share
+svc_deploy_password: "Depl0y-Jetparts!2026"
+
+additional_domain_users:
+  - identity: svc-deploy
+    password: "{{ svc_deploy_password }}"
+    path: "OU=Service Accounts,{{ domain_dn }}"
+    description: "Workstation deployment"
+
+# Step 2: the BloodHound path. The password of mreyes is in ad.json and in rockyou
+#   svc-deploy -GenericWrite-> mreyes -MemberOf-> IT-Support -AddSelf-> Server-Maintenance
+#   Server-Maintenance -MemberOf-> Remote Management Users (WinRM on the DC)
+ad_acls:
+  - target: mreyes
+    trustee: svc-deploy
+    rights: GenericWrite
+  # Self on member: a member of IT-Support can add himself, and nobody else
+  - target: Server-Maintenance
+    trustee: IT-Support
+    rights: Self
+    object_type: member
+
+remote_management_groups: [Server-Maintenance]
+
+# Share open to the guests, created by the smb_share role. The guests are not in BUILTIN\Users:
+# without the ntfs entry they see the share but not its files
+smb_shares:
+  - name: Deploy
+    path: C:\Shares\Deploy
+    description: Workstation deployment
+    list: true
+    read: [Everyone]
+    ntfs:
+      - user: Everyone
+        rights: ReadAndExecute
+
+# Step 3: script run as SYSTEM, that Server-Maintenance can modify
+maintenance_group: Server-Maintenance
+maintenance_path: C:\Maintenance
+maintenance_script: cleanup.ps1
+maintenance_task_name: JetParts cleanup
+maintenance_interval: PT2M

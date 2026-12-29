@@ -1,0 +1,50 @@
+---
+# Privilege escalation of the DC: a scheduled task runs as SYSTEM a script that the group
+# maintenance_group can modify. The log of the script tells who runs it and how often
+- name: Maintenance task
+  hosts: domain_controllers
+
+  tasks:
+    - name: Create the folder
+      ansible.windows.win_file:
+        path: "{{ maintenance_path }}"
+        state: directory
+
+    - name: Give the folder to the maintenance group
+      ansible.windows.win_acl:
+        path: "{{ maintenance_path }}"
+        user: "{{ domain_short_name }}\\{{ maintenance_group }}"
+        rights: Modify
+        type: allow
+        inherit: ContainerInherit, ObjectInherit
+        state: present
+
+    # force: false keeps the script of the students when the playbook is run again
+    - name: Copy the script
+      ansible.windows.win_copy:
+        src: "{{ playbook_dir }}/../files/maintenance/{{ maintenance_script }}"
+        dest: "{{ maintenance_path }}\\{{ maintenance_script }}"
+        force: false
+
+    - name: Run it as SYSTEM
+      community.windows.win_scheduled_task:
+        name: "{{ maintenance_task_name }}"
+        description: Deletes the old temporary files
+        username: SYSTEM
+        run_level: highest
+        actions:
+          - path: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+            arguments: -NoProfile -ExecutionPolicy Bypass -File "{{ maintenance_path }}\{{ maintenance_script }}"
+        # One start in the past, repeated without end: it also goes on after a reboot. The repetition of
+        # a registration or daily trigger only ran once on Windows Server 2022
+        triggers:
+          - type: time
+            start_boundary: "2026-01-01T00:00:00"
+            repetition:
+              interval: "{{ maintenance_interval }}"
+        multiple_instances: 2
+        execution_time_limit: PT1M
+        disallow_start_if_on_batteries: false
+        stop_if_going_on_batteries: false
+        state: present
+        enabled: true

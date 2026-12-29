@@ -1,0 +1,28 @@
+---
+# Share readable without an account: the Guest account is enabled and Everyone can read it.
+# A deployment script left there holds the password of svc-deploy
+- name: Share open to the guests
+  hosts: file_shares:&windows_hosts
+
+  tasks:
+    - name: Enable the Guest account
+      ansible.windows.win_powershell:
+        script: |
+          $Ansible.Changed = $false
+          if (-not (Get-ADUser -Identity Guest).Enabled) {
+              Enable-ADAccount -Identity Guest
+              $Ansible.Changed = $true
+          }
+
+    - name: Create the share
+      ansible.builtin.import_role:
+        name: cyberlab.windows.smb_share
+
+    - name: Copy the files
+      ansible.windows.win_template:
+        src: "{{ playbook_dir }}/../files/share/{{ item }}.j2"
+        dest: "{{ smb_shares[0].path }}\\{{ item }}"
+      loop:
+        - README.txt
+        - printers.csv
+        - setup-workstation.ps1

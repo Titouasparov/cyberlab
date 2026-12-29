@@ -1,0 +1,8 @@
+# The settings of the domain are in group_vars/jetparts_domain.yaml
+domain_dn: "DC={{ domain_name.split('.') | join(',DC=') }}"
+# NetBIOS name of the domain (JETPARTS)
+domain_short_name: "{{ domain_name.split('.')[0] | upper }}"
+domain_username: "Administrator"
+
+# Name of the machine inside the lab (dc01), not the inventory name (<group>-dc01)
+ad_name: "{{ lab_hostname | default(inventory_hostname) | upper }}"

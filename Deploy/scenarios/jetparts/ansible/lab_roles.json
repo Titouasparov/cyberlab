@@ -1,0 +1,3 @@
+{
+  "jetparts_dc": ["domain_controllers", "file_shares", "jetparts_domain"]
+}

@@ -8,14 +8,27 @@
   loop: "{{ smb_shares }}"
   loop_control: { loop_var: share, label: "{{ share.name }}" }
 
+# The rights of the share do not replace those of the files: Windows applies both. Without ntfs,
+# the folder keeps the rights it inherits (BUILTIN\Users can read, the guests cannot)
+- name: Set the NTFS rights
+  ansible.windows.win_acl:
+    path: "{{ item.0.path }}"
+    user: "{{ item.1.user }}"
+    rights: "{{ item.1.rights }}"
+    type: allow
+    inherit: ContainerInherit, ObjectInherit
+    state: present
+  loop: "{{ smb_shares | subelements('ntfs', skip_missing=True) }}"
+  loop_control: { label: "{{ item.0.name }}: {{ item.1.user }} {{ item.1.rights }}" }
+
 - name: Share them
   ansible.windows.win_share:
-    name: share.name
-    path: share.path
+    name: "{{ share.name }}"
+    path: "{{ share.path }}"
+    description: "{{ share.description | default(omit) }}"
+    list: "{{ share.list | default(omit) }}"
     full: "{{ share.full | default([]) | join(',') }}"
     change: "{{ share.change | default([]) | join(',') }}"
     read: "{{ share.read | default([]) | join(',') }}"
   loop: "{{ smb_shares }}"
-  loop_control: {loop_var: share, label: "{{ share.name }}"}
-    
-# + win_acl pour les droits NTFS si besoin
+  loop_control: { loop_var: share, label: "{{ share.name }}" }
